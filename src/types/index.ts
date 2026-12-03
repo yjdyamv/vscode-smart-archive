@@ -72,7 +72,10 @@ export interface CompressOptions {
   quickOpen?: boolean;
   /** RAR5 BLAKE2sp hash records (WinRAR -htb). */
   blake2?: boolean;
-  /** RAR5 compression threads (1..=64). */
+  /**
+   * RAR5 compression threads. Any positive count is accepted and the pool
+   * clamps to the host's cores; 0 / unset = automatic.
+   */
   threads?: number;
   /** RAR5: save creation time (Windows) / ctime (Unix) in the extra record. */
   saveCtime?: boolean;
