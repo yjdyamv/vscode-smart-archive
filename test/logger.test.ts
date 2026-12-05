@@ -265,6 +265,6 @@ describe("sanitize", () => {
   it("survives circular references", () => {
     const a: Record<string, unknown> = { event: "y" };
     a.self = a;
-    expect((sanitize(a).self as string)).toBe("[circular]");
+    expect(sanitize(a).self as string).toBe("[circular]");
   });
 });
