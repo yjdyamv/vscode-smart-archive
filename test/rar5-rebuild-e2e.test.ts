@@ -2,10 +2,10 @@
  * End-to-end RAR5 rebuild — Smart Archiver
  *
  * Reproduces the webview "delete folder inside a RAR archive" flow with
- * the REAL bundled 7zz + REAL rar5 binding + REAL rar-rs CLI:
+ * the REAL bundled 7zz + REAL rar5 CLI:
  * create archive → rebuild (extract → delete folder → re-compress) →
  * verify the folder is gone, the archive is intact, and 7zz can open it.
- * Gated on the local binaries; skipped where they are absent.
+ * Gated on the rar-rs CLI and bundled 7zz; skipped where they are absent.
  */
 import * as childProcess from "child_process";
 import * as fs from "fs";
@@ -48,9 +48,7 @@ function canSpawn(bin: string): boolean {
 }
 
 function haveBinaries(): boolean {
-  return (
-    process.platform === "linux" && gate("bundled7zz") && gate("rar5Cli") && gate("rar5Binding")
-  );
+  return gate("bundled7zz") && gate("rar5Cli");
 }
 
 describe("rar5 rebuild e2e (delete folder)", () => {
@@ -84,8 +82,10 @@ describe("rar5 rebuild e2e (delete folder)", () => {
       [],
     );
 
-    let listing = childProcess.execFileSync(RAR_CLI, ["l", archive], { encoding: "utf8" });
-    expect(listing).toContain("proj/drop/");
+    let listing = childProcess
+      .execFileSync(RAR_CLI, ["l", archive], { encoding: "utf8" })
+      .replace(/\\/g, "/");
+    expect(listing).toContain("proj/drop");
     expect(listing).toContain("proj/keep/a.txt");
 
     // The webview delete-folder flow: rebuild = extract → mutate → re-create.
@@ -96,10 +96,12 @@ describe("rar5 rebuild e2e (delete folder)", () => {
       },
     });
 
-    listing = childProcess.execFileSync(RAR_CLI, ["l", archive], { encoding: "utf8" });
+    listing = childProcess
+      .execFileSync(RAR_CLI, ["l", archive], { encoding: "utf8" })
+      .replace(/\\/g, "/");
     expect(listing).not.toContain("proj/drop");
     expect(listing).toContain("proj/keep/a.txt");
-    expect(listing).toContain("proj/empty/");
+    expect(listing).toContain("proj/empty");
     expect(listing).toContain("proj/top.txt");
 
     const testOut = childProcess.execFileSync(UNRAR_CLI, ["t", archive], { encoding: "utf8" });
@@ -107,7 +109,9 @@ describe("rar5 rebuild e2e (delete folder)", () => {
     expect(testOut).toContain("OK");
 
     // The rebuilt archive must be openable by the RAR-capable 7zz too.
-    const szOut = childProcess.execFileSync(BUNDLED_7ZZ, ["l", archive], { encoding: "utf8" });
+    const szOut = childProcess
+      .execFileSync(BUNDLED_7ZZ, ["l", archive], { encoding: "utf8" })
+      .replace(/\\/g, "/");
     expect(szOut).toContain("proj/keep/a.txt");
     expect(szOut).not.toContain("proj/drop");
   });
@@ -230,10 +234,12 @@ describe("rar5 rebuild e2e (delete folder)", () => {
       }
       expect(listed).toBeUndefined();
 
-      const pwList = childProcess.execFileSync(BUNDLED_7ZZ, ["l", `-ptest123`, archive], {
-        encoding: "utf8",
-      });
-      expect(pwList).toContain("secret/hidden.txt");
+      const pwList = childProcess
+        .execFileSync(BUNDLED_7ZZ, ["l", `-ptest123`, archive], {
+          encoding: "utf8",
+        })
+        .replace(/\\/g, "/");
+      expect(pwList).toContain("proj/secret/hidden.txt");
 
       const testOut = childProcess.execFileSync(BUNDLED_7ZZ, ["t", `-ptest123`, archive], {
         encoding: "utf8",

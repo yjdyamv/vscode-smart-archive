@@ -35,7 +35,7 @@ function fakeWebview(): vscode.Webview {
 }
 
 function haveGates(): boolean {
-  return gate("rar5Binding") && gate("bundled7zz");
+  return gate("rar5Cli") && gate("bundled7zz");
 }
 
 describe("webview split flags for RAR", () => {

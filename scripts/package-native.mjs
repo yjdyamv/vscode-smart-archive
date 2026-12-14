@@ -3,10 +3,10 @@
  * Package the full (native) build of the extension — Smart Archiver
  *
  * Produces smart-archiver-<version>-native.vsix with every engine
- * included: native rar5/7zz/snappy binaries plus the WASI/WASM
- * fallbacks. This is the default `package:cross` artifact — named
- * with the `-native` suffix to distinguish it from the pure-WASM
- * package (scripts/package-wasm.mjs).
+ * included: the 7zz/snappy native binaries, the rar-rs CLI for every
+ * platform, plus the WASI/WASM fallbacks for the codecs. This is the default
+ * `package:cross` artifact — named with the `-native` suffix to distinguish
+ * it from the pure-WASM package (scripts/package-wasm.mjs).
  *
  *   node scripts/package-native.mjs
  */

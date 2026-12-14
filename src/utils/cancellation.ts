@@ -25,7 +25,7 @@ export class CancelledError extends Error {
 /**
  * True for vscode.CancellationError and CancelledError alike.
  * Also true for "AbortError" (DOMException from AbortController.reject) —
- * the rar5 native binding surfaces cancellation as an AbortError rejection,
+ * a cancelled rar-rs CLI run surfaces cancellation through this error,
  * and this module owns every AbortController in the codebase.
  * Matches both the British ("Cancelled") and American ("Canceled") spelling
  * of the vscode error name.

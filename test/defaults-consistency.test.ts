@@ -77,10 +77,6 @@ describe("package.json defaults match code defaults", () => {
     expect(settingDefault("backend.lz4")).toBe(DEFAULT_ENGINE_CONFIG.lz4Backend);
   });
 
-  it("backend.rar", () => {
-    expect(settingDefault("backend.rar")).toBe(DEFAULT_ENGINE_CONFIG.rar5Backend);
-  });
-
   it("backend.snappy", () => {
     expect(settingDefault("backend.snappy")).toBe(DEFAULT_ENGINE_CONFIG.snappyBackend);
   });

@@ -193,7 +193,7 @@ describe("repair command (real engine)", () => {
   });
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-  it.runIf(gate("rar5Binding") && gate("bundled7zz"))(
+  it.runIf(gate("rar5Cli") && gate("bundled7zz"))(
     "repairs a damaged RAR5 archive via its recovery record",
     async () => {
       const proj = path.join(dir, "proj");

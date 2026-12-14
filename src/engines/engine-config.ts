@@ -26,7 +26,6 @@ import { logger } from "../utils/logger-core";
 import { setZstdConfig, resetZstdDetectionCache } from "./zstd-codec";
 import { setBrotliConfig } from "./brotli-codec";
 import { setLz4Config } from "./lz4-codec";
-import { setRar5Config, resetRar5BindingCache } from "./rar5-engine";
 import { setSnappyConfig, resetSnappyBindingCache } from "./snappy-codec";
 import { setModifyConfig } from "./modify-core";
 import { setTarBackend } from "./js7z-compress-core";
@@ -51,7 +50,6 @@ export const DEFAULT_ENGINE_CONFIG: Required<EngineConfig> = {
   zstdBackend: "auto",
   brotliBackend: "auto",
   lz4Backend: "auto",
-  rar5Backend: "auto",
   snappyBackend: "auto",
   tarBackend: "auto",
   compressionLevel: DEFAULT_COMPRESSION_LEVEL,
@@ -86,15 +84,13 @@ export function applyEngineConfig(config: EngineConfig, deps: EngineConfigDeps):
   setZstdConfig({ zstdBackend: cfg.zstdBackend, warn: deps.warn });
   setBrotliConfig({ backend: cfg.brotliBackend, warn: deps.warn });
   setLz4Config({ backend: cfg.lz4Backend });
-  setRar5Config({ backend: cfg.rar5Backend });
   setSnappyConfig({ backend: cfg.snappyBackend });
   setTarBackend(cfg.tarBackend);
   setModifyConfig({ compressionLevel: cfg.compressionLevel });
   setWorkerMemoryLimitMb(cfg.workerMemoryMb);
 
   resetZstdDetectionCache();
-  // Fire and forget: the resets are best-effort and never reject; a settings
+  // Fire and forget: the reset is best-effort and never rejects; a settings
   // change must not block on terminating old WASI worker threads.
-  void resetRar5BindingCache();
   void resetSnappyBindingCache();
 }

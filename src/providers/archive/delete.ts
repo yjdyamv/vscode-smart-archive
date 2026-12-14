@@ -41,7 +41,7 @@ export async function deleteFromArchive(
   }
 
   // 7-Zip cannot modify RAR archives (E_NOTIMPL) — RAR5 archives are
-  // rewritten surgically by the rar5 binding (kept members keep their exact
+  // rewrites them surgically through the rar-rs CLI (kept members keep their exact
   // bytes, solid chains are recompressed from the chain start, multi-volume
   // sets are re-split); RAR4 (or any failure) falls back to a full rebuild.
   if (engine === "rarRebuild") {

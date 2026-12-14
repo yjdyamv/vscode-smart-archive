@@ -34,8 +34,6 @@ import { verifyArchiveWith7zz } from "./verify";
 import { bundled7zPath } from "../src/engines/bundled7z";
 import { tmpDir } from "./tmp";
 
-const RAR_RS_PKG = path.join(__dirname, "..", "node_modules", "@yjdyamv", "rar-rs");
-
 /**
  * Round-trip decompress helper: the API tests assert the archive's own
  * layout.
@@ -44,11 +42,9 @@ function decompressPlain(params: Parameters<typeof decompress>[0]): ReturnType<t
   return decompress(params);
 }
 
-/** Both rar5 backends ship in the @yjdyamv/rar-rs dependency (native + WASI). */
+/** RAR creation needs the staged rar-rs CLI. */
 function rar5Staged(): boolean {
-  if (!fs.existsSync(RAR_RS_PKG)) return false;
-  const entries = fs.readdirSync(RAR_RS_PKG);
-  return entries.some((f) => f.startsWith("rar-rs-napi.") && f.endsWith(".node"));
+  return gate("rar5Cli");
 }
 
 // ── Pure helper tests ─────────────────────────────────────────────

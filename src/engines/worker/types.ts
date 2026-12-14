@@ -27,8 +27,6 @@ export interface EngineConfig {
   brotliBackend?: "auto" | "native" | "bundled" | "wasm";
   /** LZ4 backend: auto | bundled (VSIX 7zz) | wasm */
   lz4Backend?: "auto" | "bundled" | "wasm";
-  /** RAR5 backend: auto | native | wasm */
-  rar5Backend?: "auto" | "native" | "wasm";
   /** Snappy backend: auto | native | wasm */
   snappyBackend?: "auto" | "native" | "wasm";
   /** Tar (wrapped-format) backend: auto | node-tar | wasm (7zz writes PAX tar) */

@@ -5,7 +5,7 @@
  * surgically: existing members keep their exact bytes, only the trailing
  * quick-open/recovery/end blocks are rewritten. These tests verify the
  * engine adapters against the REAL rar-rs CLI + bundled 7zz + rar5
- * binding. Gated on the local binaries; skipped where they are absent.
+ * binding. Gated on the rar-rs CLI and bundled 7zz; skipped where they are absent.
  */
 import * as childProcess from "child_process";
 import * as fs from "fs";
@@ -32,7 +32,7 @@ const RAR_CLI = rar5CliBinaries().rar;
 const UNRAR_CLI = rar5CliBinaries().unrar;
 
 function haveBinaries(): boolean {
-  return process.platform === "linux" && gate("rar5Cli") && gate("rar5Binding");
+  return gate("rar5Cli");
 }
 
 describe("rar5 direct append (no rebuild)", () => {
@@ -66,7 +66,9 @@ describe("rar5 direct append (no rebuild)", () => {
       fs.writeFileSync(path.join(extra, "n2.txt"), "new two");
       await appendWithRar5(archive, [extra], "proj/keep", "", []);
 
-      const listing = childProcess.execFileSync(RAR_CLI, ["l", archive], { encoding: "utf8" });
+      const listing = childProcess
+        .execFileSync(RAR_CLI, ["l", archive], { encoding: "utf8" })
+        .replace(/\\/g, "/");
       expect(listing).toContain("proj/keep/extra/n1.txt");
       expect(listing).toContain("proj/keep/extra/n2.txt");
 

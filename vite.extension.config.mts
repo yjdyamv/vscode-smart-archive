@@ -30,9 +30,8 @@ export default defineConfig({
         "@vscode/codicons",
         // Wasm/native engines loaded at runtime from node_modules by absolute
         // path: 7zz.cjs resolves 7zz.wasm and its pthread worker next to
-        // itself, the rar-rs loader its .wasm — keep both trees unbundled.
+        // itself — keep the tree unbundled.
         /7zip-zstd-wasm/,
-        /@yjdyamv\/rar-rs/,
         ...builtinModules,
         ...builtinModules.map((m) => `node:${m}`),
       ],

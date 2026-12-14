@@ -24,7 +24,7 @@ export type EngineChoice =
   | "system7z"
   /** WASM pipeline in the worker thread */
   | "worker"
-  /** Native/WASI rar5 binding (compression only — 7-Zip cannot create RAR) */
+  /** Native rar-rs CLI (compression only — 7-Zip cannot create RAR) */
   | "rar5"
   /** Host-side rebuild orchestration (extract → mutate → recompress → swap) */
   | "rarRebuild";
@@ -68,8 +68,8 @@ export function selectEngine(request: SelectEngineRequest): EngineSelection {
 
   switch (op) {
     case "compress":
-      // RAR5 creation is handled by the rar5 binding — 7-Zip cannot create
-      // RAR archives, and the binding keeps passwords in memory.
+      // RAR5 creation is handled by the rar-rs CLI — 7-Zip cannot create RAR
+      // archives, and the CLI reads the password from stdin, never argv.
       // (Compress passes a format label like "rar" without a leading dot.)
       if (isRarFormat(ext)) return { engine: "rar5", reason: "rar-format" };
       // Passwords are piped to system 7z via stdin (never argv), so the

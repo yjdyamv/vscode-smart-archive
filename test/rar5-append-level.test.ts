@@ -43,7 +43,7 @@ describe("rar5 append honors the configured level", () => {
   });
 
   itIf(
-    "rar5Binding",
+    "rar5Cli",
     "appends at the configured level, and at rar 3 for the shipped default",
     async () => {
       dir = tmpDir("sat_appendlevel-");

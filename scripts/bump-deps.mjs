@@ -2,14 +2,13 @@
 /**
  * Apply engine dependency updates detected by check-updates.mjs.
  *
- * Every engine is an npm dependency now, so for each update this script:
- *   1. runs `npm install <pkg>@<version>` — package.json plus the lockfile are
- *      the pin (there is no in-repo version constant any more),
- *   2. re-runs the affected installer so the staged artifacts follow the bump
- *      (snappy regenerates its node_modules prebuilds; the 7-Zip and WASM
- *      engines have no installer — the installed package IS the pin),
- *   3. verifies the installers end-to-end (scripts/verify-downloads.mjs,
- *      fail-closed).
+ * Every engine is either an npm dependency or, for rar-rs, a pinned GitHub
+ * release: for npm engines this script runs `npm install <pkg>@<version>`
+ * (package.json + lockfile are the pin); for rar-rs it rewrites RAR5_VERSION
+ * in scripts/lib/releases.mjs and re-runs the CLI installer with hash
+ * bootstrap so the pinned hashes follow the release. Affected installers are
+ * re-run so staged artifacts move with the bump, then the installers are
+ * verified end-to-end (scripts/verify-downloads.mjs, fail-closed).
  *
  * Usage:
  *   node scripts/bump-deps.mjs                # bump everything available
@@ -31,6 +30,7 @@ import path from "path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { defaultFetchJson, SNAPPY_BLOCKED_VERSIONS } from "./check-updates.mjs";
+import { RAR5_REPO, RAR5_VERSION } from "./lib/releases.mjs";
 
 const SCRIPTS_DIR = import.meta.dirname;
 const ROOT_DIR = path.join(SCRIPTS_DIR, "..");
@@ -52,11 +52,12 @@ export function stripCaret(v) {
  *   name       — human-readable label
  *   current    — declared version range today (e.g. "^26.5.0")
  *   latest     — version to bump to
- *   pkg        — package name to `npm install <pkg>@<latest>`
+ *   pkg        — package name for `npm install <pkg>@<latest>` (npm engines)
+ *   kind       — "npm" (default) | "rar-download"
  *   installers — installer scripts to re-run so staged artifacts follow
  *
  * @typedef {{key: string, name: string, current: string, latest: string,
- *   pkg: string, installers: string[]}} BumpPlan
+ *   pkg?: string, kind?: "npm" | "rar-download", installers: string[]}} BumpPlan
  */
 
 /**
@@ -70,6 +71,7 @@ export function stripCaret(v) {
 export async function planUpdates({
   fetchJson = defaultFetchJson,
   rootPkg = ROOT_PACKAGE_JSON,
+  rar5Version = RAR5_VERSION,
 } = {}) {
   const updates = [];
   const declared = readDeclaredDeps(rootPkg);
@@ -88,12 +90,6 @@ export async function planUpdates({
       key: "7zz",
       name: "7-Zip ZS WASM (npm)",
       pkg: "7zip-zstd-wasm",
-      installers: [],
-    },
-    {
-      key: "rar5",
-      name: "rar-rs (npm)",
-      pkg: "@yjdyamv/rar-rs",
       installers: [],
     },
     {
@@ -120,7 +116,22 @@ export async function planUpdates({
       current,
       latest,
       pkg: engine.pkg,
+      kind: "npm",
       installers: engine.installers,
+    });
+  }
+
+  // rar-rs CLI: a GitHub release, pinned in scripts/lib/releases.mjs.
+  const rarRelease = await fetchJson(`https://api.github.com/repos/${RAR5_REPO}/releases/latest`);
+  const latestRar = String(rarRelease.tag_name).replace(/^v/, "");
+  if (latestRar !== rar5Version) {
+    updates.push({
+      key: "rar5",
+      name: "rar-rs CLI (GitHub release)",
+      current: rar5Version,
+      latest: latestRar,
+      kind: "rar-download",
+      installers: ["install-rar5-platforms.mjs"],
     });
   }
 
@@ -134,17 +145,21 @@ function readDeclaredDeps(rootPkg) {
 }
 
 /**
- * Apply the planned updates: `npm install <pkg>@<version>`, then re-run the
- * affected installers so the staged artifacts follow the bump. Returns a
- * per-dep summary.
+ * Apply the planned updates: `npm install <pkg>@<version>` for npm engines,
+ * or rewrite the rar-rs pin and re-stage its release. Returns a per-dep
+ * summary.
  */
 export async function applyUpdates(updates, { runInstallers = true } = {}) {
   const results = [];
   for (const u of updates) {
-    execFileSync("npm", ["install", `${u.pkg}@${u.latest}`], {
-      stdio: "inherit",
-      cwd: ROOT_DIR,
-    });
+    if (u.kind === "rar-download") {
+      updateRar5Version(u.latest);
+    } else {
+      execFileSync("npm", ["install", `${u.pkg}@${u.latest}`], {
+        stdio: "inherit",
+        cwd: ROOT_DIR,
+      });
+    }
     if (runInstallers) {
       for (const inst of u.installers) {
         console.log(`[bump-deps] ${u.key}: staging via ${inst}`);
@@ -152,10 +167,8 @@ export async function applyUpdates(updates, { runInstallers = true } = {}) {
           stdio: "inherit",
           env: {
             ...process.env,
-            // snappy regenerates its pinned hashes in place; the other
-            // installers ignore this.
+            // Both installers regenerate their pinned hashes in place.
             SA_HASH_BOOTSTRAP: "1",
-            ...(u.key === "rar5" ? { SA_RAR5_REQUIRE: "1" } : {}),
           },
         });
       }
@@ -163,6 +176,19 @@ export async function applyUpdates(updates, { runInstallers = true } = {}) {
     results.push({ key: u.key, name: u.name, from: u.current, to: u.latest, status: "applied" });
   }
   return results;
+}
+
+/** Rewrite the pinned rar-rs release tag in scripts/lib/releases.mjs. */
+function updateRar5Version(version) {
+  const file = path.join(SCRIPTS_DIR, "lib", "releases.mjs");
+  const text = fs.readFileSync(file, "utf8");
+  const next = text.replace(
+    /(export const RAR5_VERSION = ")[^"]+(")/,
+    (_match, before, after) => `${before}${version}${after}`,
+  );
+  if (next === text) throw new Error(`could not update RAR5_VERSION in ${file}`);
+  fs.writeFileSync(file, next);
+  console.log(`[bump-deps] rar5: RAR5_VERSION -> ${version}`);
 }
 
 function verifyDownloads() {

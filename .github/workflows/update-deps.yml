@@ -1,11 +1,11 @@
 name: Update engine dependencies
 
 # Weekly automated check of the bundled engine dependencies (7-Zip ZS
-# native+wasm, smart-archive-rar, snappy). When a newer release exists the
-# workflow bumps the in-repo version pins, regenerates the SHA-256 hash
-# pins (SA_HASH_BOOTSTRAP), verifies every installer with fresh downloads,
-# and opens a pull request. The hash diff in the PR IS the supply-chain
-# review — merge it only after eyeballing the changed hashes.
+# native+wasm, rar-rs CLI, snappy). When a newer release exists the workflow
+# bumps the npm/pinned release versions, regenerates the SHA-256 hash pins
+# (SA_HASH_BOOTSTRAP), verifies every installer with fresh downloads, and
+# opens a pull request. The hash diff in the PR IS the supply-chain review —
+# merge it only after eyeballing the changed hashes.
 #
 # Manual run: Actions → "Update engine dependencies" → Run workflow.
 

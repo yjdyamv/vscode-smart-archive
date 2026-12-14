@@ -12,15 +12,19 @@ import path from "path";
  * The 7-Zip engines no longer download: 7-Zip ZS native comes from the
  * `7zip-zstd-native` npm package (re-included into the .vsix and resolved at
  * runtime by src/engines/bundled7z.ts; `npm ci` + the declared/installed checks
- * in test/install-scripts-config.test.ts cover it) and 7-Zip ZS WASM / rar-rs
- * are npm dependencies too.
+ * in test/install-scripts-config.test.ts cover it) and 7-Zip ZS WASM comes
+ * from `7zip-zstd-wasm`. The rar-rs native CLI is downloaded by
+ * install-rar5-platforms.mjs (pinned GitHub release assets).
  *
  * Usage:
  *   node scripts/verify-downloads.mjs            # every downloading installer
  *   node scripts/verify-downloads.mjs snappy     # only the named ones
  */
 
-const STEPS = [["snappy", "install-snappy-platforms.mjs", {}]];
+const STEPS = [
+  ["snappy", "install-snappy-platforms.mjs", {}],
+  ["rar5", "install-rar5-platforms.mjs", {}],
+];
 
 const args = process.argv.slice(2);
 const selected = args.length === 0 ? STEPS : STEPS.filter(([name]) => args.includes(name));

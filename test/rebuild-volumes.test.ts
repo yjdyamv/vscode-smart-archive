@@ -4,7 +4,7 @@
  * Pins the .rev recovery-volume rebuild flow (WinRAR `rar rc`
  * equivalent): a missing volume of a split RAR5 set is reconstructed
  * from the .rev parity volumes and the rebuilt set still passes 7-Zip.
- * Gated on the rar5 binding (to create the set) and bundled 7zz.
+ * Gated on the rar-rs CLI (to create the set) and bundled 7zz.
  */
 
 import { describe, expect, it, vi } from "vitest";
@@ -26,7 +26,7 @@ const RAR5_FORMAT = {
 };
 
 function haveGates(): boolean {
-  return gate("rar5Binding") && gate("bundled7zz");
+  return gate("rar5Cli") && gate("bundled7zz");
 }
 
 describe("rebuild volumes command", () => {

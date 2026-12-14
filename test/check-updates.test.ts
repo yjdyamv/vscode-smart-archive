@@ -5,10 +5,11 @@
  * network is touched: a registry/API outage must never make these tests
  * flaky, and the "unavailable" degradation is itself asserted.
  *
- * The npm engines (7zip-zstd-native, snappy, 7zip-zstd-wasm, @yjdyamv/rar-rs)
- * are read from the installed tree, which the fixtures below materialise in a
- * temp dir — the same `<nodeModulesDir>/<pkg>/package.json` layout the real run
- * uses.
+ * The npm engines (7zip-zstd-native, snappy, 7zip-zstd-wasm) are read from
+ * the installed tree, which the fixtures below materialise in a temp dir — the
+ * same `<nodeModulesDir>/<pkg>/package.json` layout the real run uses. The
+ * rar-rs CLI pin lives in scripts/lib/releases.mjs and is compared against its
+ * GitHub release tag.
  *
  * @module test/check-updates
  */
@@ -17,6 +18,7 @@ import { describe, it, expect } from "vitest";
 import * as fs from "fs";
 import * as path from "path";
 import { checkUpdates, hasUpdate } from "../scripts/check-updates.mjs";
+import { RAR5_VERSION } from "../scripts/lib/releases.mjs";
 import { tmpDir } from "./tmp";
 
 /** Fetch stub: url prefix → value (or Error to simulate failure). */
@@ -36,7 +38,7 @@ const githubUpstream = `https://api.github.com/repos/mcmilk/7-Zip-zstd/releases/
 const npm7zNative = `https://registry.npmjs.org/7zip-zstd-native/latest`;
 const npmSnappy = `https://registry.npmjs.org/snappy/latest`;
 const npm7zz = `https://registry.npmjs.org/7zip-zstd-wasm/latest`;
-const npmRar = `https://registry.npmjs.org/@yjdyamv/rar-rs/latest`;
+const githubRar = `https://api.github.com/repos/yjdyamv/rar-rs/releases/latest`;
 
 /** Upstream 7-Zip ZS tag the fixture package records in its `7zip` field. */
 const UPSTREAM_TAG = "v26.05-v1.5.7-R1";
@@ -46,7 +48,6 @@ const INSTALLED = {
   "7zip-zstd-native": "26.5.0",
   snappy: "7.3.3",
   "7zip-zstd-wasm": "26.5.0",
-  "@yjdyamv/rar-rs": "0.15.3",
 };
 
 /** Materialise a fake node_modules tree and return its path. */
@@ -68,13 +69,13 @@ function registryStubs({
   sevenZipNative = "26.5.0",
   snappy = "7.3.3",
   sevenZipWasm = "26.5.0",
-  rar = "0.15.3",
+  rar = `v${RAR5_VERSION}`,
 } = {}) {
   return {
     [npm7zNative]: { version: sevenZipNative },
     [npmSnappy]: { version: snappy },
     [npm7zz]: { version: sevenZipWasm },
-    [npmRar]: { version: rar },
+    [githubRar]: { tag_name: rar },
   };
 }
 
@@ -131,13 +132,14 @@ describe("checkUpdates", () => {
     expect(wasm.url).toBe("https://www.npmjs.com/package/7zip-zstd-wasm");
   });
 
-  it("flags a newer rar-rs package", async () => {
-    const fetchJson = makeFetchJson({ ...registryStubs({ rar: "0.16.0" }) });
+  it("flags a newer rar-rs CLI release", async () => {
+    const fetchJson = makeFetchJson({ ...registryStubs({ rar: "v0.23.0" }) });
     const results = await checkUpdates({ fetchJson, nodeModulesDir: installedTree() });
     const rar5 = results.find((r) => r.key === "rar5")!;
     expect(rar5.status).toBe("update-available");
-    expect(rar5.current).toBe("0.15.3");
-    expect(rar5.latest).toBe("0.16.0");
+    expect(rar5.current).toBe(RAR5_VERSION);
+    expect(rar5.latest).toBe("0.23.0");
+    expect(rar5.url).toBe("https://github.com/yjdyamv/rar-rs/releases/tag/v0.23.0");
   });
 
   it("flags a newer snappy release against the installed version", async () => {
@@ -164,7 +166,7 @@ describe("checkUpdates", () => {
       [npm7zNative]: new Error("network down"),
       [npmSnappy]: new Error("network down"),
       [npm7zz]: new Error("network down"),
-      [npmRar]: new Error("network down"),
+      [githubRar]: new Error("network down"),
     });
     const results = await checkUpdates({ fetchJson, nodeModulesDir: installedTree() });
     expect(results).toHaveLength(4);
@@ -178,8 +180,10 @@ describe("checkUpdates", () => {
       fetchJson,
       nodeModulesDir: path.join(tmpDir("checkupd-"), "does-not-exist"),
     });
-    for (const key of ["7-Zip ZS", "7zz", "rar5", "snappy"]) {
+    for (const key of ["7-Zip ZS", "7zz", "snappy"]) {
       expect(results.find((r) => r.key === key)!.status, key).toBe("unavailable");
     }
+    // The rar-rs CLI pin does not depend on node_modules.
+    expect(results.find((r) => r.key === "rar5")!.status).toBe("up-to-date");
   });
 });

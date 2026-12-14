@@ -11,9 +11,8 @@ import { compressWithRar5, appendWithRar5, listRar5Entries } from "../src/engine
 import { rar5CliBinaries, gate } from "./gates";
 import { tmpDir } from "./tmp";
 
-// Manual e2e: needs the rar-rs CLI plus the staged native binding (CI
-// `check` stages neither); opt in on the dev machine where both exist.
-const HAVE_BINARIES = gate("rar5Cli") && gate("rar5Binding");
+// Manual e2e: needs the rar-rs CLI; opt in on the dev machine where it exists.
+const HAVE_BINARIES = gate("rar5Cli");
 
 const RAR5_FORMAT = {
   label: "rar",
@@ -70,9 +69,9 @@ describe.runIf(HAVE_BINARIES)("folder append (manual)", () => {
       expect(names).toContain("docs/sub/extra2/");
       expect(names).toContain("docs/sub/extra2/z.txt");
 
-      const listOut = run(RAR_CLI, ["l", archive]);
+      const listOut = run(RAR_CLI, ["l", archive]).replace(/\\/g, "/");
       expect(listOut).toContain("docs/sub/deep/y.txt");
-      expect(listOut).toContain("emptyfolder/");
+      expect(listOut).toMatch(/emptyfolder\/?/);
       const tOut = run(RAR_CLI, ["t", archive]);
       expect(tOut).toContain("OK");
       console.log("[folder] nested+empty+targetdir append OK");

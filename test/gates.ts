@@ -2,7 +2,7 @@
  * Environment gates — Smart Archiver VSCode Extension
  *
  * One module owns "what is available in this test run". Every environment
- * decision in the suite (system 7z, bundled 7zz, rar-rs binding, …) goes
+ * decision in the suite (system 7z, bundled 7zz, rar-rs CLI, …) goes
  * through a named tier here — single detection implementation, no bespoke
  * predicates, no machine-specific paths.
  *
@@ -11,7 +11,7 @@
  * skipped, and fail when a tier silently vanished.
  *
  * Machine-specific paths are only used as DEV fallbacks — CI and other
- * machines override them via SA_RAR_CLI / SA_UNRAR_CLI / SA_RAR5_DEV_PROJECT.
+ * machines override them via SA_RAR_CLI / SA_UNRAR_CLI.
  */
 
 import * as fs from "fs";
@@ -26,9 +26,7 @@ import { resolveRarTriple } from "../src/engines/rar5-engine";
 export type TierName =
   | "system7z"
   | "bundled7zz"
-  | "rar5Binding"
   | "rar5Cli"
-  | "rar5Wasm"
   | "systemZstd"
   | "snappyWasm"
   | "outBuild";
@@ -52,53 +50,53 @@ function probeBundled7zz(): boolean {
   return bin !== null && testBinary(bin);
 }
 
-function probeRar5Binding(): boolean {
-  // The bindings ship inside the @yjdyamv/rar-rs dependency, one .node per
-  // triple: node_modules/@yjdyamv/rar-rs/rar-rs-napi.<triple>.node
-  const dir = rarRsPackageDir();
-  if (dir === null) return false;
-  try {
-    return fs.existsSync(path.join(dir, `rar-rs-napi.${resolveRarTriple()}.node`));
-  } catch {
-    // Unsupported platform/arch — the WASI tier still covers this host.
-    return false;
-  }
-}
+/** rar/unrar CLI: env override, staged vendor tree, then dev build dirs. */
+function rar5CliCandidateDirs(): { rar: string; unrar: string }[] {
+  const exe = process.platform === "win32" ? ".exe" : "";
+  const dirs: string[] = [];
 
-/** Installed @yjdyamv/rar-rs package dir, or null when the dep is missing. */
-function rarRsPackageDir(): string | null {
   try {
-    return path.dirname(require.resolve("@yjdyamv/rar-rs/package.json"));
+    const rel = path.join("vendor", "rar5", resolveRarTriple());
+    dirs.push(path.join(ROOT, rel));
   } catch {
-    return null;
+    // Unsupported platform/arch; env overrides still apply below.
   }
-}
 
-/** rar/unrar CLI built from the rar-rs companion repo. */
-function rar5CliPaths(): { rar: string; unrar: string } {
-  return {
-    rar:
-      process.env.SA_RAR_CLI ??
-      path.join(os.homedir(), "桌面", "rar-rs", "target", "release", "rar"),
-    unrar:
-      process.env.SA_UNRAR_CLI ??
-      path.join(os.homedir(), "桌面", "rar-rs", "target", "release", "unrar"),
-  };
+  for (const profile of ["release", "debug"]) {
+    dirs.push(path.join(os.homedir(), "Desktop", "rar-rs", "target", profile));
+    dirs.push(path.join(os.homedir(), "桌面", "rar-rs", "target", profile));
+  }
+
+  return dirs.map((dir) => ({
+    rar: path.join(dir, `rar${exe}`),
+    unrar: path.join(dir, `unrar${exe}`),
+  }));
 }
 
 /** Resolved rar/unrar CLI paths — env-overridable, dev-home fallback. */
 export function rar5CliBinaries(): { rar: string; unrar: string } {
-  return rar5CliPaths();
+  const envRar = process.env.SA_RAR_CLI;
+  const envUnrar = process.env.SA_UNRAR_CLI;
+  if (envRar && envUnrar) return { rar: envRar, unrar: envUnrar };
+
+  const found = rar5CliCandidateDirs().find((p) => fs.existsSync(p.rar) && fs.existsSync(p.unrar));
+  const pair = {
+    rar: envRar ?? found?.rar ?? "",
+    unrar: envUnrar ?? found?.unrar ?? "",
+  };
+  // The engine resolves the same env override, so a dev build discovered
+  // here must be published to it (module-level, before any test body runs).
+  if (pair.rar && !process.env.SA_RAR_CLI) process.env.SA_RAR_CLI = pair.rar;
+  if (pair.unrar && !process.env.SA_UNRAR_CLI) process.env.SA_UNRAR_CLI = pair.unrar;
+  return pair;
 }
+
+// Publish a discovered dev pair as early as possible.
+rar5CliBinaries();
 
 function probeRar5Cli(): boolean {
-  const { rar, unrar } = rar5CliPaths();
-  return canSpawn(rar) && canSpawn(unrar);
-}
-
-function probeRar5Wasm(): boolean {
-  const dir = rarRsPackageDir();
-  return dir !== null && fs.existsSync(path.join(dir, "rar-rs-napi.wasm32-wasi.wasm"));
+  const { rar, unrar } = rar5CliBinaries();
+  return Boolean(rar) && Boolean(unrar) && canSpawn(rar) && canSpawn(unrar);
 }
 
 function probeSystemZstd(): boolean {
@@ -152,9 +150,7 @@ export interface GateRecord {
 const probes: Record<TierName, () => boolean> = {
   system7z: probeSystem7z,
   bundled7zz: probeBundled7zz,
-  rar5Binding: probeRar5Binding,
   rar5Cli: probeRar5Cli,
-  rar5Wasm: probeRar5Wasm,
   systemZstd: probeSystemZstd,
   snappyWasm: probeSnappyWasm,
   outBuild: probeOutBuild,

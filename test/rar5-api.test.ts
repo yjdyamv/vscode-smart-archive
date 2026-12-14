@@ -18,7 +18,7 @@ import {
 import { gate } from "./gates";
 import { tmpDir } from "./tmp";
 
-const HAS_RAR5_ENGINE = gate("rar5Binding") || gate("rar5Wasm");
+const HAS_RAR5_ENGINE = gate("rar5Cli");
 
 const FORMAT = {
   label: "rar",

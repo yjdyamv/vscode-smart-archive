@@ -76,12 +76,10 @@ export const SEAM_COVERED: Record<string, string[]> = {
   "src/engines/lz4-codec.ts": ["codec-progress.test.ts", "wasm-codec.test.ts"],
   "src/engines/modify-core.ts": ["wasm-codec-pipeline.test.ts"],
   "src/engines/rar5-engine.ts": [
-    "backend-config.test.ts",
     "commands-e2e.test.ts",
     "rar5-modify.test.ts",
     "rar5-progress.test.ts",
     "rar5-rebuild-e2e.test.ts",
-    "rar5-wasm.test.ts",
   ],
   "src/engines/select-engine.ts": ["select-engine.test.ts"],
   "src/engines/snappy-codec.ts": ["backend-config.test.ts", "codec-progress.test.ts"],

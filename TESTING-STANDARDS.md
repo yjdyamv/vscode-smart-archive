@@ -16,7 +16,7 @@
 
 环境决策集中一处、可移植、CI 可见（无静默跳过）。
 
-- 系统 7z / bundled 7zz / rar5 binding / rar5 CLI / rar5 WASM / 系统 zstd / snappy WASM / out 构建一律 `gate("<tier>")` + `itIf` 门控。
+- 系统 7z / bundled 7zz / rar5 CLI / 系统 zstd / snappy WASM / out 构建一律 `gate("<tier>")` + `itIf` 门控。
 - 禁止自定义 `itOrSkip` / `fs.existsSync(机器路径)` / `os.homedir()`；机器路径仅允许 env 覆盖兜底（`SA_RAR_CLI` / `SA_UNRAR_CLI` / `SA_RAR5_DEV_PROJECT`）。
 - 跳过情况写入 `test-results/gates.json`，teardown 打印 GATE REPORT；CI 中"tier 被检查但 0 可用"视为告警。
 
@@ -59,6 +59,6 @@
 
 ## 现状（2026-08-17）
 
-- 71 测试文件 / 794 通过 / 21 跳过（GATE REPORT：system7z 3/3、bundled7zz 9/9、rar5Binding 8/8、rar5Wasm 2/2、snappyWasm 2/2；systemZstd / rar5Cli / outBuild 本机不可用会告警）；lint + src typecheck 干净。
+- 71 测试文件 / 794 通过 / 21 跳过（GATE REPORT：system7z 3/3、bundled7zz 9/9、rar5Cli 8/8、snappyWasm 2/2；systemZstd / outBuild 本机不可用会告警）；lint + src typecheck 干净。
 - `npm run check` 不含 test 侧 `tsc`（HEAD 有 98 个既有类型错误）——建议后续纳入。
 - 已知缺口见 seam manifest 的 `SEAM_GAPS`（主要集中 webview 自定义编辑器层与若干 utils）。

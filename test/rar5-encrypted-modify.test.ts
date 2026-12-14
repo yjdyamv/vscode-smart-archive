@@ -17,9 +17,8 @@ import {
 import { rar5CliBinaries, gate } from "./gates";
 import { tmpDir } from "./tmp";
 
-// Manual e2e: needs the rar-rs CLI plus the staged native binding (CI
-// `check` stages neither); opt in on the dev machine where both exist.
-const HAVE_BINARIES = gate("rar5Cli") && gate("rar5Binding");
+// Manual e2e: needs the rar-rs CLI; opt in on the dev machine where it exists.
+const HAVE_BINARIES = gate("rar5Cli");
 
 const RAR5_FORMAT = {
   label: "rar",
@@ -61,7 +60,7 @@ async function scenario(dir: string, label: string, encryptHeaders: boolean) {
 
   // Baseline: extract with password, hash members
   const x0 = path.join(dir, "x0");
-  run(RAR_CLI, ["x", "-p", "pw123", archive, x0 + "/"]);
+  run(RAR_CLI, ["x", "-ppw123", "-y", `-op${x0}`, archive]);
   const baseHashes: Record<string, string> = {};
   for (const n of await listRar5Entries(archive, "pw123")) {
     const h = sha256(path.join(x0, n));
@@ -99,12 +98,12 @@ async function scenario(dir: string, label: string, encryptHeaders: boolean) {
 
   // Byte-level verification of kept members
   const x1 = path.join(dir, "x1");
-  run(RAR_CLI, ["x", "-p", "pw123", archive, x1 + "/"]);
+  run(RAR_CLI, ["x", "-ppw123", "-y", `-op${x1}`, archive]);
   for (const n of Object.keys(baseHashes)) {
     const h = sha256(path.join(x1, n));
     expect(h).toBe(baseHashes[n]);
   }
-  const tOut = run(RAR_CLI, ["t", "-p", "pw123", archive]);
+  const tOut = run(RAR_CLI, ["t", "-ppw123", archive]);
   expect(tOut).toContain("OK");
   console.log(`[${label}] append=${appendMs}ms delete=${deleteMs}ms, all members IDENTICAL`);
 }

@@ -64,6 +64,8 @@ jobs:
       # postinstall also installs webview-ui.
       - run: npm ci
       - run: npm run check
+      - name: Stage the rar-rs CLI (real-engine tests)
+        run: SA_RAR5_TARGETS=linux-x64-gnu node scripts/install-rar5-platforms.mjs
       - run: npm test
       # The webview is a separate vitest project (jsdom + @vue/test-utils) with
       # its own lockfile, so the root run never reaches it. Keep it in this job:
@@ -88,12 +90,11 @@ jobs:
       - run: npm ci
       - run: npx vitest run test/listing-cache.test.ts test/preview-cache.test.ts test/atomic-output.test.ts
 
-  # Exercise the RAR5 WASI fallback (wasm32-wasip1-threads): the bundle is
-  # shipped inside the @yjdyamv/rar-rs dependency, so `npm ci` is all the
-  # staging it needs. The test file forces the extension's rar5 engine onto
-  # the WASI binding (SA_RAR5_FORCE_WASM).
-  test-rar5-wasm:
-    name: Test RAR5 WASI fallback
+  # Exercise the pure-WASM RAR extraction path: js7z (the bundled 7-Zip WASM)
+  # reads archives created by the native rar-rs CLI. The CLI is staged from
+  # the pinned rar-rs release; no rar-rs WASI binding is shipped any more.
+  test-js7z-rar:
+    name: Test RAR5 extraction via js7z
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -101,9 +102,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      # js7z-rar is the pure-WASM package gate (RAR5 extraction without a
-      # native 7zz) — runs here where the WASI engine is the only rar5 backend.
-      - run: npx vitest run test/rar5-wasm.test.ts test/js7z-rar.test.ts
+      - run: SA_RAR5_TARGETS=linux-x64-gnu node scripts/install-rar5-platforms.mjs
+      - run: npx vitest run test/js7z-rar.test.ts
 
   test-snappy-wasm:
     name: Test snappy WASI fallback

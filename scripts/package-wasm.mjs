@@ -3,18 +3,19 @@
  * Package a pure-WASM build of the extension — Smart Archiver
  *
  * Produces smart-archiver-<version>-wasm.vsix containing only the WASM
- * engines (js7z 7-Zip, rar5 WASI, snappy/zstd/brotli/lz4 WASI codecs):
- * no native .node binaries, no 7zz executables. The extension already
- * falls back to these engines when the native binaries are absent, so
- * the packaged runtime is unchanged — only the payload differs.
+ * engines (js7z 7-Zip, snappy/zstd/brotli/lz4 WASI codecs): no native .node
+ * binaries, no 7zz executables, no rar-rs CLI. The extension already falls
+ * back to these engine for extraction when the native binaries are absent;
+ * RAR creation itself needs the CLI and is unavailable in this build.
  *
  *   node scripts/package-wasm.mjs
  *
  * Generates a wasm-only .vscodeignore for the packaging run: the blanket
- * snappy/rar-rs/7zip-zstd-native package re-includes are replaced by generated
- * per-file re-includes that skip every `*.node` and every native 7zz (ignore
- * rules cannot be undone by a later exclusion — the re-include always wins).
- * The original ignore list is restored afterwards.
+ * snappy/7zip-zstd-native package re-includes are replaced by generated
+ * per-file re-includes that skip every `*.node` and every native 7zz, and the
+ * vendor CLI tree is excluded wholesale (ignore rules cannot be undone by a
+ * later exclusion — the re-include always wins). The original ignore list is
+ * restored afterwards.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -31,7 +32,6 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
 /** Re-includes that survive in the pure-WASM build: everything but natives. */
 const KEPT_BINDINGS = [
   bindingAllowlist(path.join(root, "node_modules", "snappy"), /^snappy\./, []),
-  bindingAllowlist(path.join(root, "node_modules", "@yjdyamv", "rar-rs"), /^rar-rs-napi\./, []),
 ].flat();
 
 function buildWasmIgnore(original) {
@@ -42,7 +42,6 @@ function buildWasmIgnore(original) {
   const lines = original
     .split("\n")
     .filter((l) => l.trim() !== "!node_modules/snappy/**")
-    .filter((l) => l.trim() !== "!node_modules/@yjdyamv/rar-rs/**")
     .filter((l) => l.trim() !== "!node_modules/7zip-zstd-native/**")
     .filter((l) => l.trim() !== "node_modules/snappy/snappy.win32-ia32-msvc.node");
 
@@ -51,6 +50,7 @@ function buildWasmIgnore(original) {
     "\n" +
     [
       "# ── pure-WASM package: drop native binaries (engines fall back to WASI/WASM) ──",
+      "vendor/rar5/**",
       ...KEPT_BINDINGS,
       "",
     ].join("\n")

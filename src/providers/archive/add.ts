@@ -175,7 +175,7 @@ export async function addToArchive(
   const { engine } = selectEngine({ op: "add", ext, password });
 
   // 7-Zip cannot add files to RAR archives (E_NOTIMPL) — for single-volume
-  // RAR5 archives the rar5 binding appends without rebuilding (existing
+  // RAR5 archives the rar-rs CLI appends without rebuilding (existing
   // members keep their exact bytes); anything else falls back to a full
   // rebuild.
   if (engine === "rarRebuild") {

@@ -7,7 +7,7 @@
  *      so folder compression stalled around 50% until the terminal event;
  *   2. >64 MiB members (streaming sequential path) double-reported their
  *      bytes, so `done` could exceed `total`.
- * Gated on the staged linux-x64 binding; skipped elsewhere.
+ * Gated on the rar-rs CLI; skipped where it is absent.
  */
 
 import * as fs from "fs";
@@ -41,7 +41,7 @@ function expectMonotonic(pcts: number[]): void {
 }
 
 describe("rar5 compress progress", () => {
-  it.runIf(gate("rar5Binding"))(
+  it.runIf(gate("rar5Cli"))(
     "folder compression does not stall mid-way (directory double-count regression)",
     async () => {
       const td = tmpDir("sat_rar5prog_");
@@ -79,7 +79,7 @@ describe("rar5 compress progress", () => {
     },
   );
 
-  it.runIf(gate("rar5Binding"))(
+  it.runIf(gate("rar5Cli"))(
     "a >64 MiB member reports monotonically without exceeding 100%",
     async () => {
       const td = tmpDir("sat_rar5prog2_");

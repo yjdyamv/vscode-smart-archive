@@ -14,14 +14,15 @@
  * dependency bump added `stream-polyfill.*`.
  *
  * Both engines ship their native bindings flat in the package root under a
- * predictable prefix, so one generic rule covers them:
+ * predictable prefix, so one generic rule covers snappy:
  *
  *   snappy    node_modules/snappy/snappy.<triple>.node
- *   rar-rs    node_modules/@yjdyamv/rar-rs/rar-rs-napi.<triple>.node
  *
  * Everything that is not a `.node` (JS entry chain, WASI loader + .wasm +
  * worker, licences, package.json) is always kept — that is the fallback the
- * runtime uses when no native binding matches the host.
+ * runtime uses when no native binding matches the host. The rar-rs CLI is
+ * not a node_modules package: install-rar5-platforms.mjs stages it under
+ * vendor/rar5 and package-target.mjs excludes whole per-target directories.
  *
  * @module scripts/lib/package-files
  */

@@ -11,14 +11,15 @@
  *      upstream mcmilk/7-Zip-zstd (a security-relevant staleness signal, read
  *      from the package's `7zip.upstreamTag`).
  *   2. 7-Zip ZS WASM (npm: 7zip-zstd-wasm) — registry latest vs installed.
- *   3. rar-rs (npm: @yjdyamv/rar-rs, native + WASI) — registry latest vs
- *      installed.
+ *   3. rar-rs CLI (GitHub release `yjdyamv/rar-rs`) — the pinned
+ *      RAR5_VERSION in scripts/lib/releases.mjs vs the latest release tag.
  *   4. snappy (npm)             — registry latest vs the installed
  *      node_modules/snappy version (what install-snappy-platforms stages).
  *
  * The npm engines are read from the installed tree rather than from a pin:
  * package.json is the single source of truth for their versions now that no
- * installer stages them.
+ * installer stages them. The rar-rs CLI is a downloaded release asset, so its
+ * pin lives in scripts/lib/releases.mjs instead.
  *
  * Usage:
  *   node scripts/check-updates.mjs            # human-readable report
@@ -36,6 +37,7 @@
 import fs from "fs";
 import path from "path";
 import { pathToFileURL } from "node:url";
+import { RAR5_REPO, RAR5_VERSION } from "./lib/releases.mjs";
 
 const UPSTREAM_7Z_REPO = "mcmilk/7-Zip-zstd";
 const SEVEN_ZIP_ZSTD_NPM = "7zip-zstd-native";
@@ -155,10 +157,7 @@ async function checkSnappy(fetchJson, nodeModulesDir) {
  * The native 7-Zip ZS is checked separately (checkSevenZip) because it also
  * carries the upstream-lag signal.
  */
-const NPM_ENGINES = [
-  { key: "7zz", name: "7-Zip ZS WASM (npm)", pkg: "7zip-zstd-wasm" },
-  { key: "rar5", name: "rar-rs (npm)", pkg: "@yjdyamv/rar-rs" },
-];
+const NPM_ENGINES = [{ key: "7zz", name: "7-Zip ZS WASM (npm)", pkg: "7zip-zstd-wasm" }];
 
 async function checkNpmEngine(fetchJson, engine, nodeModulesDir) {
   const latestBody = await fetchJson(`https://registry.npmjs.org/${engine.pkg}/latest`);
@@ -178,6 +177,19 @@ async function checkNpmEngine(fetchJson, engine, nodeModulesDir) {
   };
 }
 
+/** rar-rs CLI: the pinned release tag vs the latest GitHub release. */
+async function checkRarCli(fetchJson) {
+  const latest = normalizeTag(await latestGithubTag(RAR5_REPO, fetchJson));
+  const current = RAR5_VERSION;
+  return {
+    name: "rar-rs CLI",
+    current,
+    latest,
+    status: current === latest ? "up-to-date" : "update-available",
+    url: `https://github.com/${RAR5_REPO}/releases/tag/v${latest}`,
+  };
+}
+
 /**
  * Run all checks. Every check failure is caught and reported as
  * `status: "unavailable"` so one dead endpoint cannot fail the batch.
@@ -194,6 +206,7 @@ export async function checkUpdates({
       engine.key,
       () => checkNpmEngine(fetchJson, engine, nodeModulesDir),
     ]),
+    ["rar5", () => checkRarCli(fetchJson)],
     ["snappy", () => checkSnappy(fetchJson, nodeModulesDir)],
   ];
   const results = [];

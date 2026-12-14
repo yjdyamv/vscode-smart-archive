@@ -13,9 +13,9 @@ import { getRarPayloadSize, getRarPayloadSizeForSet } from "../src/providers/arc
 import { gate } from "./gates";
 import { tmpDir } from "./tmp";
 
-// Needs a real RAR5 engine (native binding or WASI fallback); the bare
+// Needs the real rar-rs CLI; the bare
 // `check` CI job stages neither, so these tests run where one is available.
-const HAS_RAR5_ENGINE = gate("rar5Binding") || gate("rar5Wasm");
+const HAS_RAR5_ENGINE = gate("rar5Cli");
 
 const FORMAT = {
   label: "rar",

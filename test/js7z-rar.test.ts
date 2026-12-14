@@ -14,7 +14,7 @@ import { tmpDir } from "./tmp";
 
 // Fixture creation needs a real RAR5 engine (native binding or WASI
 // fallback); skipped in the bare `check` CI job where neither is staged.
-const HAS_RAR5_ENGINE = gate("rar5Binding") || gate("rar5Wasm");
+const HAS_RAR5_ENGINE = gate("rar5Cli");
 
 const FORMAT = {
   label: "rar",

@@ -4,7 +4,7 @@
  * Pins the split flow: volume-size + RAR5 recovery-volume prompts are
  * driven through the real handler, and the produced split set carries
  * `.rev` recovery volumes that WinRAR/7-Zip conventions require.
- * Gated on the rar5 binding and bundled 7zz.
+ * Gated on the rar-rs CLI and bundled 7zz.
  */
 
 import { describe, expect, it, vi } from "vitest";
@@ -27,7 +27,7 @@ const RAR5_FORMAT = {
 };
 
 function haveGates(): boolean {
-  return gate("rar5Binding") && gate("bundled7zz");
+  return gate("rar5Cli") && gate("bundled7zz");
 }
 
 describe("webview split handler", () => {

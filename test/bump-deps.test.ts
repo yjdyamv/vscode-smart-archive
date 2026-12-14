@@ -2,9 +2,10 @@
  * bump-deps.mjs unit tests — Smart Archiver
  *
  * Locks the planning logic without network: an injectable fetchJson covers the
- * comparison decisions. Every engine is an npm dependency now, so there is no
- * version constant left to rewrite. applyUpdates (real npm installs +
- * downloads) is exercised by the CI workflow, not here.
+ * comparison decisions. npm engines use package.json + lockfile as the pin;
+ * the rar-rs CLI is a GitHub release pinned in scripts/lib/releases.mjs.
+ * applyUpdates (real npm installs + downloads) is exercised by the CI
+ * workflow, not here.
  *
  * @module test/bump-deps
  */
@@ -13,6 +14,7 @@ import { describe, it, expect } from "vitest";
 import * as fs from "fs";
 import * as path from "path";
 import { planUpdates, stripCaret } from "../scripts/bump-deps.mjs";
+import { RAR5_VERSION } from "../scripts/lib/releases.mjs";
 import { tmpDir } from "./tmp";
 
 function makeFetchJson(stubs: Record<string, unknown>) {
@@ -30,14 +32,13 @@ function makeFetchJson(stubs: Record<string, unknown>) {
 const npm7zNative = `https://registry.npmjs.org/7zip-zstd-native/latest`;
 const npmSnappy = `https://registry.npmjs.org/snappy/latest`;
 const npm7zz = `https://registry.npmjs.org/7zip-zstd-wasm/latest`;
-const npmRar = `https://registry.npmjs.org/@yjdyamv/rar-rs/latest`;
+const githubRar = `https://api.github.com/repos/yjdyamv/rar-rs/releases/latest`;
 
 /** Declared dependency versions the fixtures start from. */
 const DECLARED = {
   "7zip-zstd-native": "^26.5.0",
   snappy: "^7.3.3",
   "7zip-zstd-wasm": "^26.5.0",
-  "@yjdyamv/rar-rs": "^0.15.3",
 };
 
 function rootPkg(deps: Record<string, string> = DECLARED): string {
@@ -52,13 +53,13 @@ function npmStubs({
   sevenZipNative = "26.5.0",
   snappy = "7.3.3",
   sevenZipWasm = "26.5.0",
-  rar = "0.15.3",
+  rar = `v${RAR5_VERSION}`,
 } = {}) {
   return {
     [npm7zNative]: { version: sevenZipNative },
     [npmSnappy]: { version: snappy },
     [npm7zz]: { version: sevenZipWasm },
-    [npmRar]: { version: rar },
+    [githubRar]: { tag_name: rar },
   };
 }
 
@@ -89,14 +90,15 @@ describe("planUpdates", () => {
     expect(wasm.installers).toEqual([]);
   });
 
-  it("plans a rar-rs npm bump", async () => {
-    const fetchJson = makeFetchJson({ ...npmStubs({ rar: "0.16.0" }) });
+  it("plans a rar-rs CLI release bump and re-stages its installer", async () => {
+    const fetchJson = makeFetchJson({ ...npmStubs({ rar: "v0.23.0" }) });
     const updates = await planUpdates({ fetchJson, rootPkg: rootPkg() });
     const rar5 = updates.find((u) => u.key === "rar5")!;
-    expect(rar5.pkg).toBe("@yjdyamv/rar-rs");
-    expect(rar5.current).toBe("^0.15.3");
-    expect(rar5.latest).toBe("0.16.0");
-    expect(rar5.installers).toEqual([]);
+    expect(rar5.kind).toBe("rar-download");
+    expect(rar5.pkg).toBeUndefined();
+    expect(rar5.current).toBe(RAR5_VERSION);
+    expect(rar5.latest).toBe("0.23.0");
+    expect(rar5.installers).toEqual(["install-rar5-platforms.mjs"]);
   });
 
   it("plans a snappy bump when the registry is ahead of the declaration", async () => {
@@ -121,12 +123,12 @@ describe("planUpdates", () => {
     expect(updates.find((u) => u.key === "snappy")).toBeUndefined();
   });
 
-  it("skips every npm engine when the root package.json is missing", async () => {
+  it("skips npm engines when the root package.json is missing (rar-rs is independent)", async () => {
     const fetchJson = makeFetchJson({
       ...npmStubs({
         snappy: "7.9.9",
         sevenZipWasm: "26.9.9",
-        rar: "0.99.0",
+        rar: "v0.99.0",
         sevenZipNative: "27.0.0",
       }),
     });
@@ -134,7 +136,7 @@ describe("planUpdates", () => {
       fetchJson,
       rootPkg: path.join(tmpDir("bumpd-"), "missing", "package.json"),
     });
-    expect(updates.map((u) => u.key)).toEqual([]);
+    expect(updates.map((u) => u.key)).toEqual(["rar5"]);
   });
 });
 
