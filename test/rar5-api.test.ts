@@ -120,4 +120,28 @@ describe("rar5 latest API", () => {
       }
     },
   );
+
+  it.runIf(HAS_RAR5_ENGINE)(
+    "creates missing parent directories for the output archive",
+    async () => {
+      const dir = tmpDir("sat_api4-");
+      try {
+        const file = path.join(dir, "data.txt");
+        fs.writeFileSync(file, "nested output");
+        const archive = path.join(dir, "new-folder", "deep", "out.rar");
+        await compressWithRar5({
+          format: FORMAT,
+          outputPath: archive,
+          targets: [{ fsPath: file }],
+          password: "",
+          level: 3,
+          volumeSize: "32k",
+        });
+        expect(fs.existsSync(archive)).toBe(true);
+        expect(await listRar5Entries(archive)).toContain("data.txt");
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });

@@ -627,6 +627,9 @@ export async function compressWithRar5(
   });
 
   const volumeSize = options.volumeSize ? Math.floor(parseSize(options.volumeSize, 0)) : 0;
+  // The caller may place the archive in a new folder (e.g. the volume wizard
+  // saves into <workspace>/<name>/); the other engines create it, so match.
+  fs.mkdirSync(path.dirname(options.outputPath), { recursive: true });
 
   const args = writeSwitches({
     level: mapLevel(options.level),
