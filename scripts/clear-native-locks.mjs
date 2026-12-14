@@ -28,7 +28,7 @@
  * up to MAX_ROUNDS, then a clear diagnostic is printed (the extension
  * should be closed or packaging run from a terminal without it).
  *
- * Wired into package.json as `prepackage:cross` (and `prepackage:wasm`),
+ * Wired into package.json as `prepackage:cross` / `prepackage:targets`,
  * so it runs automatically before packaging — no manual step needed.
  *
  * Non-Windows scope (safe by default): only `node` processes whose command

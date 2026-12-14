@@ -55,8 +55,6 @@
     "package:cross": "node scripts/npm-ci-safe.mjs && node scripts/npm-ci-safe.mjs --prefix webview-ui && node scripts/package-native.mjs",
     "prepackage:targets": "node scripts/clear-native-locks.mjs",
     "package:targets": "node scripts/npm-ci-safe.mjs && node scripts/npm-ci-safe.mjs --prefix webview-ui && node scripts/package-target.mjs",
-    "prepackage:wasm": "node scripts/clear-native-locks.mjs",
-    "package:wasm": "node scripts/package-wasm.mjs",
     "vscode:prepublish": "npm run stage:natives && npm run build"
   },
   "dependencies": {
@@ -75,7 +73,7 @@
     "cross-env": "^10.1.0",
     "https-proxy-agent": "^9.1.0",
     "oxfmt": "^0.64.0",
-    "oxlint": "^1.79.0",
+    "oxlint": "1.97.0",
     "typescript": "^7.0.2",
     "vitest": "^4.1.11"
   },

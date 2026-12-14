@@ -31,8 +31,10 @@ node_modules/
 !node_modules/@vscode/codicons/dist/codicon.ttf
 !node_modules/@vscode/codicons/LICENSE
 # rar5 (RAR 读写)：原生 rar-rs CLI 由 scripts/install-rar5-platforms.mjs 下载到
-# vendor/rar5/<triple>/（rar + unrar），运行时按 process.platform/arch 解析；
+# vendor/rar5/<triple>/（本地同时 stage rar + unrar 供测试校验，VSIX 只带 rar；
+# 7zz 已经能解压 RAR，运行时不需要 unrar），运行时按 process.platform/arch 解析；
 # 这里不需要反选，vendor 默认会被打包（纯 WASM / per-target 构建另行排除）。
+vendor/rar5/**/unrar*
 # 7-Zip ZS WASM：7zz.cjs 通过自身 __dirname 找 7zz.wasm 与 pthread worker，
 # 入口 index.mjs 是 ESM（Node 18 宿主不能 require），所以只有 CJS 工厂被打包使用。
 !node_modules/7zip-zstd-wasm/**

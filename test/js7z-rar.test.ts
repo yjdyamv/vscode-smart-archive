@@ -1,7 +1,7 @@
 /**
  * Feasibility: can the WASM 7-Zip (js7z) decompress RAR5 archives?
- * Gate for the pure-WASM package — RAR extraction has no native 7zz
- * there, so js7z is the only option.
+ * Gate for the WASM extraction path — RAR extraction has no native 7zz
+ * in the WASM-only engine, so js7z is the only option.
  */
 import * as crypto from "crypto";
 import * as fs from "fs";
@@ -27,7 +27,7 @@ async function roundtrip(archive: string, password: string | undefined, out: str
   await decompressWith7z({ inputPath: archive, outputDir: out, password });
 }
 
-describe.runIf(HAS_RAR5_ENGINE)("js7z RAR5 decompression (pure-WASM package gate)", () => {
+describe.runIf(HAS_RAR5_ENGINE)("js7z RAR5 decompression (WASM extraction path)", () => {
   it("decompresses a plain RAR5 archive", async () => {
     const dir = tmpDir("sat_jrar-");
     try {

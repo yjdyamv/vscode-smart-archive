@@ -49,10 +49,9 @@ const sevenZipDir = path.join(root, "node_modules", "7zip-zstd-native");
  * `node_modules/7zip-zstd-native/bin/<dir>/` directory to keep (`null` = no
  * native 7zz for this target); `rar5` lists the CLI triples that may be kept.
  *
- * Linux keeps both the gnu and the musl rar CLI: VS Code has one linux-x64
- * target and Alpine hosts install that same package. The rar-rs CLI uses the
- * static musl build on every Linux target (it runs on glibc hosts too);
- * linux-arm64 only exists as musl upstream.
+ * Linux keeps only the musl rar CLI: VS Code has one linux-x64 target and
+ * Alpine hosts install that same package. The static musl build runs on glibc
+ * hosts too; linux-arm64 only exists as musl upstream.
  */
 const TARGETS = {
   "win32-x64": {
@@ -65,11 +64,11 @@ const TARGETS = {
   },
   "linux-x64": {
     sevenZip: "linux-x64",
-    rar5: ["linux-x64-gnu", "linux-x64-musl"],
+    rar5: ["linux-x64-musl"],
   },
   "linux-arm64": {
     sevenZip: "linux-arm64",
-    rar5: ["linux-arm64-gnu", "linux-arm64-musl"],
+    rar5: ["linux-arm64-musl"],
   },
   "darwin-arm64": {
     sevenZip: "darwin-arm64",

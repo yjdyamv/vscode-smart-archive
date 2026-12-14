@@ -1,7 +1,7 @@
 /**
  * RAR5 creation engine — Smart Archiver VSCode Extension
  *
- * Drives the pure-Rust `rar-rs` native CLI (`rar` + `unrar`) with the
+ * Drives the pure-Rust `rar-rs` native CLI (`rar`) with the
  * WinRAR-compatible command line it implements: `a`, `x`/`e`, `lt`, `d`,
  * `r`, `rc` and the classic switches (`-m`, `-p`, `-v`, `-rr`, `-rv`, `-md`,
  * `-s`, `-qo`, `-htb`, `-mt`, `-ts`, `-ow`, `-os`). The binaries are staged
@@ -23,7 +23,6 @@ import { CancelledError } from "../utils/cancellation";
 import type { ProgressLike, TokenLike } from "../utils/cancellation";
 import { withStage } from "../utils/progress-scale";
 import { prepareExclusions, isPathExcluded, isTargetExcluded } from "../utils/exclude";
-import { isMusl } from "../utils/platform";
 import { parseSize } from "../utils/security";
 import { currentCompressionLevel } from "./compression-level";
 import { logger } from "../utils/logger-core";
@@ -40,13 +39,15 @@ export function mapLevel(level: number | undefined): number {
   return Math.max(0, Math.min(5, Math.round((l * 5) / 9)));
 }
 
-/** rar-rs release triple naming, e.g. linux-x64-gnu / win32-arm64-msvc. */
+/** rar-rs release triple naming, e.g. linux-x64-musl / win32-arm64-msvc. */
 export function resolveRarTriple(): string {
   const arch = process.arch;
   switch (process.platform) {
     case "linux":
-      if (arch === "x64") return isMusl() ? "linux-x64-musl" : "linux-x64-gnu";
-      if (arch === "arm64") return isMusl() ? "linux-arm64-musl" : "linux-arm64-gnu";
+      // Every Linux package ships the static musl CLI (it runs on glibc hosts
+      // too and avoids glibc-version skew); there is no gnu vendor directory.
+      if (arch === "x64") return "linux-x64-musl";
+      if (arch === "arm64") return "linux-arm64-musl";
       throw new Error(`unsupported linux arch: ${arch}`);
     case "darwin":
       if (arch === "arm64" || arch === "x64") return `darwin-${arch}`;
@@ -54,7 +55,6 @@ export function resolveRarTriple(): string {
     case "win32":
       if (arch === "x64") return "win32-x64-msvc";
       if (arch === "arm64") return "win32-arm64-msvc";
-      if (arch === "ia32") return "win32-ia32-msvc";
       throw new Error(`unsupported win32 arch: ${arch}`);
     default:
       throw new Error(`rar5 engine unsupported platform: ${process.platform}`);

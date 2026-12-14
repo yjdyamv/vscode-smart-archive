@@ -13,9 +13,11 @@
  *
  * `rar-sfx` is deliberately dropped: this extension does not build SFX
  * archives. The release's LICENSE/NOTICE are staged once at vendor/rar5/.
+ * `unrar` is staged locally for the test suite, but the packaged VSIX keeps
+ * only `rar` (7zz already extracts RAR; the runtime never spawns unrar).
  *
  *   node scripts/install-rar5-platforms.mjs
- *   SA_RAR5_TARGETS=linux-x64-gnu node scripts/install-rar5-platforms.mjs
+ *   SA_RAR5_TARGETS=linux-x64-musl node scripts/install-rar5-platforms.mjs
  *   SA_FORCE_DOWNLOAD=1 node scripts/install-rar5-platforms.mjs
  *
  * Release-asset names do not cover every VS Code target: Linux always uses
@@ -42,13 +44,10 @@ import { RAR5_REPO, RAR5_VERSION } from "./lib/releases.mjs";
 export const TARGET_ASSETS = {
   "win32-x64-msvc": "win32-x64-msvc",
   "win32-arm64-msvc": "win32-arm64-msvc",
-  "win32-ia32-msvc": "win32-ia32-msvc",
   // Linux always uses the static musl build — it runs on glibc hosts too and
   // avoids the glibc-version skew of the gnu artifact. rar-rs publishes no
-  // linux-arm64-gnu CLI, so both arm64 triples stage the musl binary.
-  "linux-x64-gnu": "linux-x64-musl",
+  // linux-arm64-gnu CLI, so arm64 uses the musl binary as well.
   "linux-x64-musl": "linux-x64-musl",
-  "linux-arm64-gnu": "linux-arm64-musl",
   "linux-arm64-musl": "linux-arm64-musl",
   "darwin-arm64": "darwin-arm64",
   "darwin-x64": null,
@@ -63,7 +62,6 @@ export const EXPECTED_HASHES = {
   "linux-arm64-musl": "ddf232f2a4f8280e842c2b902edf93cc125afbd81e350db61adbb2fb563ae30c",
   "linux-x64-musl": "827e13c9bf059ae6fa4cc32bebef0a29b15a79e5a1c068b395fa24b0f9be24b7",
   "win32-arm64-msvc": "859f590db42fb4d869a2ad61acc27a7c4d6ab7c296f72160eb674d83ac5040b3",
-  "win32-ia32-msvc": "996b42cf3a2faf3728a0e78321934989546a5030c81423d57d1b47a486e6e847",
   "win32-x64-msvc": "1ba7f6de9860cb8ffc1816fe605c58228fd4b3a57c664208644d63907d2e60c0",
   // Release documents staged next to the binaries.
   LICENSE: "ea91a8419022b24ab702b681cbf2716b86d7ddb8409c54faacda4af65de99c61",
@@ -140,9 +138,26 @@ function alreadyStaged(targets) {
   });
 }
 
+/** Drop vendor dirs that are no longer canonical (old gnu/ia32 staging). */
+function pruneStaleTargets() {
+  let entries;
+  try {
+    entries = fs.readdirSync(vendorDir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name in TARGET_ASSETS) continue;
+    fs.rmSync(path.join(vendorDir, entry.name), { recursive: true, force: true });
+    console.log(`  pruned stale ${entry.name}/`);
+  }
+}
+
 export async function main() {
   const targets = requestedTargets();
   const missingAssets = [...new Set(targets.map((t) => TARGET_ASSETS[t]).filter(Boolean))];
+
+  pruneStaleTargets();
 
   if (!forceDownload && alreadyStaged(targets)) {
     console.log(`rar-rs ${RAR5_VERSION}: already staged (${targets.length} target(s))`);

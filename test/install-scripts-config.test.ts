@@ -35,9 +35,12 @@ describe("rar5 CLI installer config", () => {
   });
 
   it("maps every VS Code target to a real asset or an explicit null", () => {
-    // Linux always takes the static musl CLI, including the gnu-named targets.
-    expect(TARGET_ASSETS["linux-x64-gnu"]).toBe("linux-x64-musl");
-    expect(TARGET_ASSETS["linux-arm64-gnu"]).toBe("linux-arm64-musl");
+    // Linux always takes the static musl CLI; there is no gnu vendor dir.
+    expect(TARGET_ASSETS["linux-x64-musl"]).toBe("linux-x64-musl");
+    expect(TARGET_ASSETS["linux-arm64-musl"]).toBe("linux-arm64-musl");
+    expect(TARGET_ASSETS["linux-x64-gnu"]).toBeUndefined();
+    // VS Code no longer ships a 32-bit Windows build.
+    expect(TARGET_ASSETS["win32-ia32-msvc"]).toBeUndefined();
     expect(TARGET_ASSETS["darwin-x64"]).toBeNull();
     for (const [target, asset] of Object.entries(TARGET_ASSETS)) {
       if (asset === null) continue;

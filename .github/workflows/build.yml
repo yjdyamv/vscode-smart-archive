@@ -65,7 +65,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - name: Stage the rar-rs CLI (real-engine tests)
-        run: SA_RAR5_TARGETS=linux-x64-gnu node scripts/install-rar5-platforms.mjs
+        run: SA_RAR5_TARGETS=linux-x64-musl node scripts/install-rar5-platforms.mjs
       - run: npm test
       # The webview is a separate vitest project (jsdom + @vue/test-utils) with
       # its own lockfile, so the root run never reaches it. Keep it in this job:
@@ -102,7 +102,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: SA_RAR5_TARGETS=linux-x64-gnu node scripts/install-rar5-platforms.mjs
+      - run: SA_RAR5_TARGETS=linux-x64-musl node scripts/install-rar5-platforms.mjs
       - run: npx vitest run test/js7z-rar.test.ts
 
   release:

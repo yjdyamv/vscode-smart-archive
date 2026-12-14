@@ -46,8 +46,7 @@ export function packageIgnoreDir(pkgDir) {
  * `bin/<dir>/…` (7zip-zstd-native: `bin/linux-x64/7zz`, …). Everything outside
  * `bin/` is always kept (the JS entry chain, the licence, the manifest); under
  * `bin/` only `keepDirs` are kept, so a per-target build never ships four
- * platforms it cannot run. An empty list keeps no native binary at all (the
- * pure-WASM build).
+ * platforms it cannot run.
  */
 export function binAllowlist(pkgDir, keepDirs) {
   const ignoreDir = packageIgnoreDir(pkgDir);
