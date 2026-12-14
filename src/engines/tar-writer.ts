@@ -14,7 +14,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { Pack } from "tar";
-import { prepareExclusions, isPathExcluded } from "../utils/exclude";
+import { prepareExclusions, isPathExcluded, isTargetExcluded } from "../utils/exclude";
 import { CancelledError } from "../utils/cancellation";
 import { logger } from "../utils/logger-core";
 import { isSpecialEntry } from "../utils/security";
@@ -217,16 +217,35 @@ export async function createTarFile(
 
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   const exclusions = prepareExclusions(excludePatterns);
-  const totalBytes = progress ? computeTotalBytes(localPaths, exclusions, token) : 0;
-  const rootDir = path.dirname(localPaths[0]);
-  const toRel = (full: string) => path.relative(rootDir, full).replace(/\\/g, "/");
+  // When several targets are selected, top-level entries matching an exclude
+  // pattern (e.g. a co-selected node_modules folder beside src) are dropped,
+  // matching the non-wrapped/system-7z paths. A single explicit target is
+  // always kept even if its own name matches a pattern.
+  const targets =
+    localPaths.length > 1
+      ? localPaths.filter((loc) => !isTargetExcluded(loc, exclusions))
+      : localPaths;
+  if (targets.length === 0) {
+    throw new Error("No files to add to TAR archive");
+  }
+  const totalBytes = progress ? computeTotalBytes(targets, exclusions, token) : 0;
 
-  // Pre-walk every target into an explicit relative entry list. Pack would
-  // recurse any directory it receives itself; the explicit list keeps the
-  // walk's cycle guard, exclusions and symlink handling authoritative
-  // (noDirRecurse writes exactly the listed entries).
-  const entries: string[] = [];
-  for (const loc of localPaths) {
+  // Pre-walk every target into an explicit entry list. Each target is stored
+  // under its own basename (mirroring the non-wrapped engine), never relative
+  // to the first target's parent — multiple workspace folders can live in
+  // different parents (or even different drives), where a shared root would
+  // produce "../" entries that tar/7z flatten into duplicate members.
+  const entries: { sourcePath: string; archivePath: string }[] = [];
+  const archiveByAbsolute = new Map<string, string>();
+  const absKey = (p: string): string => {
+    const abs = path.resolve(p);
+    return process.platform === "win32" ? abs.replace(/\\/g, "/") : abs;
+  };
+  const pushEntry = (sourcePath: string, archivePath: string): void => {
+    entries.push({ sourcePath, archivePath });
+    archiveByAbsolute.set(absKey(sourcePath), archivePath);
+  };
+  for (const loc of targets) {
     if (token?.isCancellationRequested) throw new CancelledError();
     // statSync follows top-level symlinks: a link to a file is stored as
     // its content, a link to a directory is walked like a directory.
@@ -237,11 +256,16 @@ export async function createTarFile(
       logger.warn({ event: "tarWriter.specialSkip", path: loc, source: "createTarFile" });
       continue;
     }
-    entries.push(toRel(loc));
+    const rootName = path.basename(loc);
+    pushEntry(loc, rootName);
     if (st.isDirectory()) {
       const walk = collectTarPaths(loc, exclusions, token);
-      for (const d of walk.dirs) entries.push(toRel(d));
-      for (const f of walk.files) entries.push(toRel(f));
+      const toRel = (full: string): string => {
+        const rel = path.relative(loc, full).replace(/\\/g, "/");
+        return rel ? `${rootName}/${rel}` : rootName;
+      };
+      for (const d of walk.dirs) pushEntry(d, toRel(d));
+      for (const f of walk.files) pushEntry(f, toRel(f));
     }
   }
 
@@ -257,10 +281,18 @@ export async function createTarFile(
   };
 
   const pack = new Pack({
-    cwd: rootDir,
+    cwd: path.dirname(targets[0]),
     follow: true, // dereference symlinks → store the target's content
     portable: true, // omit uid/gid/uname — WASM-7z-clean headers
     noDirRecurse: true, // pack exactly the pre-walked entries
+    // Absolute source paths work across parents/drives; rewrite each header
+    // back to the target-relative archive path selected above.
+    preservePaths: true,
+    onWriteEntry: (entry) => {
+      const mapped = archiveByAbsolute.get(entry.absolute);
+      if (mapped === undefined) return;
+      entry.path = entry.type === "Directory" ? `${mapped.replace(/\/+$/, "")}/` : mapped;
+    },
   });
   // Byte-accurate progress: every streamed tar byte (headers + content).
   pack.on("data", (chunk: Buffer) => {
@@ -278,12 +310,12 @@ export async function createTarFile(
     if (!pack.destroyed) pack.destroy(new CancelledError());
   });
   try {
-    for (const rel of entries) {
+    for (const entry of entries) {
       if (token?.isCancellationRequested && !pack.destroyed) {
         pack.destroy(new CancelledError());
       }
       if (pack.destroyed) break;
-      pack.add(rel);
+      pack.add(entry.sourcePath);
     }
     if (!pack.destroyed) pack.end();
     await done;

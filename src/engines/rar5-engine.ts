@@ -736,12 +736,24 @@ export async function listRar5EntriesDetailed(
   archivePath: string,
   password?: string,
 ): Promise<Rar5EntryInfo[]> {
+  // The CLI lists only the named volume unless asked; auto-volumes emits one
+  // partial block per volume for members that span a boundary, so keep the
+  // first record per member name on split sets.
+  const multiVolume = /\.part\d+\.rar$/i.test(archivePath) || /\.r\d{2}$/i.test(archivePath);
   const args = ["lt", "-y"];
+  if (multiVolume) args.push("--auto-volumes");
   if (password) args.push("-p");
   args.push(archivePath);
   const result = await runRar(args, { password: password || undefined });
   if (result.code !== 0) throw cliFailure("list", result);
-  return parseTechnicalListing(result.stdout);
+  const entries = parseTechnicalListing(result.stdout);
+  if (!multiVolume) return entries;
+  const seen = new Set<string>();
+  return entries.filter((e) => {
+    if (seen.has(e.name)) return false;
+    seen.add(e.name);
+    return true;
+  });
 }
 
 function parseTechnicalListing(text: string): Rar5EntryInfo[] {

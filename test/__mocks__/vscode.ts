@@ -31,6 +31,7 @@ const state = {
   inputBoxes: [] as FakeInputBox[],
   channels: [] as { name: string; lines: string[] }[],
   workspaceFs: undefined as unknown,
+  workspaceFolders: undefined as unknown,
   showSaveDialogResult: undefined as unknown,
   showOpenDialogResult: undefined as unknown,
 };
@@ -42,6 +43,7 @@ export function __resetVscodeMock(): void {
   state.inputBoxes.length = 0;
   state.channels.length = 0;
   state.workspaceFs = undefined;
+  state.workspaceFolders = undefined;
   state.showSaveDialogResult = undefined;
   state.showOpenDialogResult = undefined;
   state.language = "en";
@@ -83,6 +85,10 @@ export function __setOpenDialogResult(uris: unknown[]): void {
 
 export function __setWorkspaceFs(fs: unknown): void {
   state.workspaceFs = fs;
+}
+
+export function __setWorkspaceFolders(folders: unknown): void {
+  state.workspaceFolders = folders;
 }
 
 // ── Scriptable widgets ──────────────────────────────────────────────
@@ -287,6 +293,9 @@ export const workspace = {
   },
   set fs(v: unknown) {
     state.workspaceFs = v;
+  },
+  get workspaceFolders(): unknown {
+    return state.workspaceFolders;
   },
   onDidCloseTextDocument: () => ({ dispose: () => {} }),
 };

@@ -61,20 +61,6 @@ export function setTarBackend(backend: "auto" | "node-tar" | "wasm"): void {
   tarBackend = backend;
 }
 
-/** mkdir every missing segment of a VFS path (FS.mkdir is single-level). */
-function mkdirTree(js7z: JS7zInstance, vfsDir: string): void {
-  const parts = vfsDir.split("/").filter(Boolean);
-  let cur = "";
-  for (const part of parts) {
-    cur += "/" + part;
-    try {
-      js7z.FS.mkdir(cur);
-    } catch {
-      // already exists
-    }
-  }
-}
-
 function buildCompressArgs(
   outputFile: string,
   inputPaths: string[],
@@ -242,10 +228,9 @@ export async function compressWith7z(
             exclusions = excl;
             filteredPaths = localPaths.filter((lp) => !isTargetExcluded(lp, excl));
           }
-          // Place inputs under their relative paths (base = dirname of the
-          // first target, mirroring collectTarPaths) so the tar entries
-          // match the node-tar backend exactly.
-          const rootDir = path.dirname(options.targets[0].fsPath);
+          // Place each input under its own basename so the tar entries match
+          // the node-tar backend even when targets live in different parent
+          // directories (multi-root workspaces).
           const fsInputs: string[] = [];
           const copyTotal = progress ? sumTreeBytes(filteredPaths, exclusions) : 0;
           let prevCopyPct = 0;
@@ -260,10 +245,8 @@ export async function compressWith7z(
           };
           for (const lp of filteredPaths) {
             if (token?.isCancellationRequested) throw new CancelledError();
-            const rel = path.relative(rootDir, lp).replace(/\\/g, "/");
+            const rel = path.basename(lp);
             const fsTarget = joinFSPath(INPUT_DIR, rel);
-            const parentDir = path.posix.dirname(fsTarget);
-            if (parentDir !== INPUT_DIR) mkdirTree(js7z, parentDir);
             const stat = fs.statSync(lp);
             if (stat.isDirectory()) {
               js7z.FS.mkdir(fsTarget);

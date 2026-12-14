@@ -16,10 +16,10 @@
  */
 
 export const SEAM_COVERED: Record<string, string[]> = {
-  "src/api/compress.ts": ["api.test.ts", "rar5-exclusion.test.ts"],
-  "src/api/decompress.ts": ["api.test.ts"],
-  "src/commands/compress.ts": ["commands-e2e.test.ts", "wizard.test.ts"],
-  "src/commands/decompress.ts": ["commands-e2e.test.ts"],
+  "src/api/compress.ts": ["api.test.ts", "rar5-exclusion.test.ts", "tar-e2e.test.ts"],
+  "src/api/decompress.ts": ["api.test.ts", "tar-e2e.test.ts"],
+  "src/commands/compress.ts": ["commands-e2e.test.ts", "tar-e2e.test.ts", "wizard.test.ts"],
+  "src/commands/decompress.ts": ["commands-e2e.test.ts", "tar-e2e.test.ts"],
   "src/commands/repair.ts": ["commands-e2e.test.ts"],
   "src/commands/rebuildVolumes.ts": ["rebuild-volumes.test.ts"],
   "src/constants.ts": [
@@ -43,6 +43,7 @@ export const SEAM_COVERED: Record<string, string[]> = {
     "commands-e2e.test.ts",
     "gates.ts",
     "system7z-rar.test.ts",
+    "tar-e2e.test.ts",
     "verify.ts",
   ],
   "src/engines/compression-level.ts": ["rar5-append-level.test.ts"],
@@ -61,7 +62,7 @@ export const SEAM_COVERED: Record<string, string[]> = {
     "wasm-codec-pipeline.test.ts",
     "wasm-codec.test.ts",
   ],
-  "src/engines/js7z-compress-core.ts": ["wasm-codec-pipeline.test.ts"],
+  "src/engines/js7z-compress-core.ts": ["tar-e2e.test.ts", "wasm-codec-pipeline.test.ts"],
   "src/engines/js7z-compress.ts": ["pipeline-progress.test.ts", "wizard.test.ts"],
   "src/engines/js7z-decompress-core.ts": ["wasm-codec-pipeline.test.ts"],
   "src/engines/js7z-decompress.ts": ["single-file-stream.test.ts"],
@@ -76,6 +77,7 @@ export const SEAM_COVERED: Record<string, string[]> = {
   "src/engines/lz4-codec.ts": ["codec-progress.test.ts", "wasm-codec.test.ts"],
   "src/engines/modify-core.ts": ["wasm-codec-pipeline.test.ts"],
   "src/engines/rar5-engine.ts": [
+    "archive-provider-e2e.test.ts",
     "commands-e2e.test.ts",
     "rar5-modify.test.ts",
     "rar5-progress.test.ts",
@@ -98,7 +100,9 @@ export const SEAM_COVERED: Record<string, string[]> = {
   "src/engines/worker/types.ts": ["backend-config.test.ts", "worker.test.ts"],
   "src/engines/zstd-codec.ts": ["codec-progress.test.ts"],
   "src/i18n.ts": ["i18n.test.ts"],
+  "src/providers/archive/add.ts": ["archive-provider-e2e.test.ts", "tar-e2e.test.ts"],
   "src/providers/archive/modify.ts": ["single-file-stream.test.ts"],
+  "src/providers/archive/delete.ts": ["archive-provider-e2e.test.ts", "tar-e2e.test.ts"],
   "src/providers/archive/rar5-modify.ts": ["rar5-modify.test.ts", "rar5-rebuild-e2e.test.ts"],
   "src/providers/fileListing.ts": ["single-file-stream.test.ts"],
   "src/providers/listingCache.ts": ["listing-cache.test.ts"],
@@ -111,7 +115,11 @@ export const SEAM_COVERED: Record<string, string[]> = {
   "src/providers/webview/handlers/encrypt.ts": ["webview-encrypt-decrypt.test.ts"],
   "src/providers/webview/handlers/shared.ts": ["rar5-rebuild-e2e.test.ts"],
   "src/providers/webview/handlers/split.ts": ["webview-split.test.ts"],
-  "src/providers/webview/setup.ts": ["setup-encrypted.test.ts", "setup-split-rar.test.ts"],
+  "src/providers/webview/setup.ts": [
+    "setup-encrypted.test.ts",
+    "setup-split-rar.test.ts",
+    "tar-e2e.test.ts",
+  ],
   "src/providers/webview/helpers.ts": ["workspace.test.ts"],
   "src/providers/webview/router.ts": [
     "router-burst.test.ts",
@@ -155,8 +163,7 @@ export const SEAM_GAPS: Record<string, string> = {
     "op→core table — exercised via worker.test.ts + InProcessRunner",
   "src/engines/worker/memory-guard.ts": "RSS limit enforcement untested",
   "src/engines/worker/worker.ts": "thread entry — protocol tested via FakePort (worker.test.ts)",
-  "src/providers/archive/add.ts": "webview add-to-archive op — untested",
-  "src/providers/archive/delete.ts": "webview delete op — untested",
+
   "src/providers/archive/index.ts": "re-export barrel",
   "src/providers/archiveProvider.ts": "custom-editor registration — needs deeper vscode double",
   "src/providers/copyPaste.ts": "webview clipboard ops — untested",

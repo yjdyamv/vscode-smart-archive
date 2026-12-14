@@ -144,4 +144,38 @@ describe("rar5 latest API", () => {
       }
     },
   );
+
+  it.runIf(HAS_RAR5_ENGINE)("cancels cleanly and removes stale volume files", async () => {
+    const dir = tmpDir("sat_api5-");
+    try {
+      const file = path.join(dir, "data.txt");
+      fs.writeFileSync(file, "cancel me");
+      const archive = path.join(dir, "out.rar");
+      fs.writeFileSync(path.join(dir, "out.part1.rar"), "stale volume");
+      fs.writeFileSync(path.join(dir, "out.part1.rev"), "stale recovery");
+
+      const cancelled = {
+        isCancellationRequested: true,
+        onCancellationRequested: () => ({ dispose: () => {} }),
+      };
+      await expect(
+        compressWithRar5(
+          {
+            format: FORMAT,
+            outputPath: archive,
+            targets: [{ fsPath: file }],
+            password: "",
+            level: 3,
+            volumeSize: "32k",
+          },
+          undefined,
+          cancelled,
+        ),
+      ).rejects.toThrow(/Cancelled/i);
+      expect(fs.existsSync(path.join(dir, "out.part1.rar"))).toBe(false);
+      expect(fs.existsSync(path.join(dir, "out.part1.rev"))).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

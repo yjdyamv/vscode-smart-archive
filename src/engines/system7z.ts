@@ -650,6 +650,10 @@ export async function compressWithSystem7z(
   const sz = getSystem7zOrNull();
   if (!sz) throw new Error("System 7-Zip not available");
 
+  // Never touch the destination (including deleting an existing archive for
+  // overwrite) when the operation was cancelled before it even started.
+  if (token?.isCancellationRequested) throw new CancelledError();
+
   const outputDir = path.dirname(options.outputPath);
   fs.mkdirSync(outputDir, { recursive: true });
 
@@ -702,12 +706,25 @@ export async function compressWithSystem7z(
         wrapTargets = options.targets.filter((tg) => !isTargetExcluded(tg.fsPath, exclusions));
       }
 
-      const rootDir = path.dirname(wrapTargets[0].fsPath);
-      const toRel = (p: string) => path.relative(rootDir, p).replace(/\\/g, "/");
-      const files: string[] = [];
-      const emptyDirs: string[] = [];
+      // Group targets by parent directory and store each under its own
+      // basename. A single root relative to the first target's parent yields
+      // "../" paths whenever multiple targets (e.g. multi-root workspace
+      // folders) live in different parents/drives, which 7z flattens into
+      // duplicate or misplaced members. One invocation per distinct parent
+      // appends cleanly to the same tar.
+      const groups = new Map<string, { parent: string; entries: string[] }>();
+      const groupFor = (parent: string) => {
+        let group = groups.get(parent);
+        if (!group) {
+          group = { parent, entries: [] };
+          groups.set(parent, group);
+        }
+        return group;
+      };
       for (const tg of wrapTargets) {
         const st = fs.statSync(tg.fsPath);
+        const parent = path.dirname(tg.fsPath);
+        const rootName = path.basename(tg.fsPath);
         if (!st.isDirectory()) {
           if (isSpecialEntry(st)) {
             // A top-level FIFO/socket/device would block 7-Zip's reader
@@ -715,32 +732,48 @@ export async function compressWithSystem7z(
             logger.warn({ event: "system7z.specialSkip", path: tg.fsPath });
             continue;
           }
-          files.push(tg.fsPath);
+          groupFor(parent).entries.push(rootName);
           continue;
         }
         const walk = collectTarPaths(tg.fsPath, exclusions, token);
-        files.push(...walk.files);
-        emptyDirs.push(...walk.emptyDirs);
+        const toRel = (p: string): string => {
+          const rel = path.relative(tg.fsPath, p).replace(/\\/g, "/");
+          return rel ? `${rootName}/${rel}` : rootName;
+        };
+        const group = groupFor(parent);
+        for (const d of walk.emptyDirs) group.entries.push(toRel(d));
+        for (const f of walk.files) group.entries.push(toRel(f));
       }
-      const list = [...emptyDirs.map(toRel), ...files.map(toRel)];
-      if (list.length === 0) {
+      const tarGroups = [...groups.values()].filter((g) => g.entries.length > 0);
+      if (tarGroups.length === 0) {
         throw new Error("No files to add to TAR archive");
       }
-      const listFile = path.join(path.dirname(tarPath), "files.list");
-      fs.writeFileSync(listFile, list.join("\r\n"));
-      const tarArgs = ["a", "-ttar", tarPath, "@" + listFile];
       // Standard PAX headers (POSIX-correct long names, matches the node-tar
       // backend). The bundled 7zz and any system 7-Zip accepted here are all
       // modern builds (bundled 7-Zip ZS 26.02), so -mm=pax always works.
-      tarArgs.splice(1, 0, "-mm=pax");
-      if (progress) tarArgs.splice(1, 0, "-bsp1");
+      let tarEntryCount = 0;
+      for (let i = 0; i < tarGroups.length; i++) {
+        const group = tarGroups[i];
+        const listFile = path.join(path.dirname(tarPath), `files-${i}.list`);
+        fs.writeFileSync(listFile, group.entries.join("\r\n"));
+        const tarArgs = ["a", "-ttar", tarPath, "@" + listFile];
+        tarArgs.splice(1, 0, "-mm=pax");
+        if (progress) tarArgs.splice(1, 0, "-bsp1");
+        logger.info({
+          event: "system7z.compress.wrap.tar",
+          output: tarPath,
+          entries: group.entries.length,
+          argsPreview: tarArgs.join(" "),
+        });
+        await run7z(sz, tarArgs, packProgress, token, group.parent);
+        tarEntryCount += group.entries.length;
+      }
       logger.info({
-        event: "system7z.compress.wrap.tar",
+        event: "system7z.compress.wrap.tar.done",
         output: tarPath,
-        entries: list.length,
-        argsPreview: tarArgs.join(" "),
+        entries: tarEntryCount,
+        groups: tarGroups.length,
       });
-      await run7z(sz, tarArgs, packProgress, token, rootDir);
 
       // Step 2: compress the tar. Honor the UI level (xz: -mx0…-mx9 maps to
       // the LZMA2 dictionary preset); without -mx the handler always uses
