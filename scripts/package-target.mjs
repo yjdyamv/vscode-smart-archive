@@ -14,12 +14,10 @@
  * Each package keeps the WASI/WASM fallbacks (7zip-zstd-wasm) — the runtime
  * falls back to it when the native binary fails to load, so a target build is
  * a payload trim, not a behaviour change. Only the per-platform native files
- * differ. The rar-rs CLI has no WASM fallback any more: darwin-x64 has no
- * upstream CLI asset, so RAR creation is simply unavailable there (extraction
- * still uses 7-Zip).
+ * differ.
  *
- * All six desktop targets have a native 7zz now — 7zip-zstd-native ships an
- * Intel macOS build too.
+ * All six desktop targets have a native 7zz and a rar-rs CLI now — rar-rs
+ * 0.22.1 added the darwin-x64 CLI asset.
  *
  * Implementation note: `.vscodeignore` cannot narrow the blanket
  * `!node_modules/7zip-zstd-native/**` re-include — vsce applies re-includes
@@ -75,10 +73,8 @@ const TARGETS = {
     rar5: ["darwin-arm64"],
   },
   "darwin-x64": {
-    // 7zip-zstd-native ships a native Intel 7zz; rar-rs publishes no
-    // darwin-x64 CLI, so RAR creation is unavailable on Intel macOS.
     sevenZip: "darwin-x64",
-    rar5: [],
+    rar5: ["darwin-x64"],
   },
 };
 

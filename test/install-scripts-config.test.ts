@@ -41,7 +41,7 @@ describe("rar5 CLI installer config", () => {
     expect(TARGET_ASSETS["linux-x64-gnu"]).toBeUndefined();
     // VS Code no longer ships a 32-bit Windows build.
     expect(TARGET_ASSETS["win32-ia32-msvc"]).toBeUndefined();
-    expect(TARGET_ASSETS["darwin-x64"]).toBeNull();
+    expect(TARGET_ASSETS["darwin-x64"]).toBe("darwin-x64");
     for (const [target, asset] of Object.entries(TARGET_ASSETS)) {
       if (asset === null) continue;
       expect(ASSET_TRIPLES, `${target} → ${asset}`).toContain(asset);

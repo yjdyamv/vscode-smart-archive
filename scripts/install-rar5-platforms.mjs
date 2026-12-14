@@ -20,11 +20,9 @@
  *   SA_RAR5_TARGETS=linux-x64-musl node scripts/install-rar5-platforms.mjs
  *   SA_FORCE_DOWNLOAD=1 node scripts/install-rar5-platforms.mjs
  *
- * Release-asset names do not cover every VS Code target: Linux always uses
- * the static musl build (it also runs on glibc hosts, avoiding glibc-version
- * skew), and rar-rs has no darwin-x64 CLI. Both linux-x64 triples therefore
- * take the musl asset, linux-arm64 uses musl only, and darwin-x64 is skipped
- * — RAR creation is unavailable there (extraction still goes through 7-Zip).
+ * Release-asset names cover every supported desktop target. Linux always
+ * uses the static musl build (it also runs on glibc hosts, avoiding
+ * glibc-version skew), and rar-rs publishes no linux-arm64-gnu CLI.
  *
  * To regenerate hashes after a version bump:
  *   SA_HASH_BOOTSTRAP=1 node scripts/install-rar5-platforms.mjs
@@ -33,7 +31,7 @@ import { pathToFileURL } from "node:url";
 import zlib from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
-import { httpGet } from "./lib/http.mjs";
+import { httpGet, httpGetJson } from "./lib/http.mjs";
 import { extractFileFromTgz } from "./lib/archive.mjs";
 import { downloadWithCache, countStatuses } from "./lib/download.mjs";
 import { persistBootstrapHash } from "./lib/hash-pins.mjs";
@@ -50,7 +48,7 @@ export const TARGET_ASSETS = {
   "linux-x64-musl": "linux-x64-musl",
   "linux-arm64-musl": "linux-arm64-musl",
   "darwin-arm64": "darwin-arm64",
-  "darwin-x64": null,
+  "darwin-x64": "darwin-x64",
 };
 
 /** rar-rs release triples that actually have a CLI tarball. */
@@ -58,11 +56,12 @@ export const ASSET_TRIPLES = [...new Set(Object.values(TARGET_ASSETS).filter(Boo
 
 /** SHA-256 of each rar-rs-cli.<triple>.tar.gz release asset. */
 export const EXPECTED_HASHES = {
-  "darwin-arm64": "158e6248c4265c60fefa11eb157b5ab6482f3f2226916ac705134401606a3863",
-  "linux-arm64-musl": "ddf232f2a4f8280e842c2b902edf93cc125afbd81e350db61adbb2fb563ae30c",
-  "linux-x64-musl": "827e13c9bf059ae6fa4cc32bebef0a29b15a79e5a1c068b395fa24b0f9be24b7",
-  "win32-arm64-msvc": "859f590db42fb4d869a2ad61acc27a7c4d6ab7c296f72160eb674d83ac5040b3",
-  "win32-x64-msvc": "1ba7f6de9860cb8ffc1816fe605c58228fd4b3a57c664208644d63907d2e60c0",
+  "darwin-arm64": "4f309f8b44abaf4c3c6f39b9d89d8c76f76430e0d0420ff474fa9a93dee205c8",
+  "darwin-x64": "abcbfd4899bf7446198e2da2b77bf99ea8165589394a7d7ea564f9b655d71d4e",
+  "linux-arm64-musl": "b58cc23e3159208ce8427a756cbf7c55cb17f2c821bf8e2ede53dd1c3cda3e2a",
+  "linux-x64-musl": "f9964a63e43a8a1219106df6882488da356986db5a45220242762d22f3f0fca9",
+  "win32-arm64-msvc": "44ca35f7f8334ac493d3f2a3d99f60f9de99411c0c02b89afb44e03e224a781c",
+  "win32-x64-msvc": "d7d875034748cc713e95af8c204e5b247ca523a3442e520dda0d524ac6a89543",
   // Release documents staged next to the binaries.
   LICENSE: "ea91a8419022b24ab702b681cbf2716b86d7ddb8409c54faacda4af65de99c61",
   NOTICE: "b7a457ab59ffaf1415997148b8cd48c8427a21b9ea243343aba515a648caca31",
@@ -77,6 +76,34 @@ const forceDownload = process.env.SA_FORCE_DOWNLOAD === "1";
 
 function assetUrl(name) {
   return `https://github.com/${RAR5_REPO}/releases/download/v${RAR5_VERSION}/${name}`;
+}
+
+let releasePromise;
+function releaseMetadata() {
+  releasePromise ??= httpGetJson(
+    `https://api.github.com/repos/${RAR5_REPO}/releases/tags/v${RAR5_VERSION}`,
+  );
+  return releasePromise;
+}
+
+/** Direct release URL first; GitHub's API asset endpoint as a network fallback. */
+async function fetchAsset(name) {
+  try {
+    return await httpGet(assetUrl(name));
+  } catch (directError) {
+    let rel;
+    try {
+      rel = await releaseMetadata();
+    } catch {
+      throw directError;
+    }
+    const asset = (rel.assets ?? []).find((candidate) => candidate.name === name);
+    if (!asset?.url) throw directError;
+    return httpGet(asset.url, 5, 60000, {
+      "User-Agent": "smart-archiver-installer",
+      Accept: "application/octet-stream",
+    });
+  }
 }
 
 export function requestedTargets() {
@@ -104,7 +131,7 @@ async function download(assetName, key = assetName) {
     expectedSha256: expected,
     requireHash: true,
     label: `rar-rs ${assetName}`,
-    fetch: () => httpGet(assetUrl(assetName)),
+    fetch: () => fetchAsset(assetName),
   });
   if (result.status === "downloaded" || process.env.SA_HASH_BOOTSTRAP === "1") {
     const cached = path.join(cacheDir, assetName);
