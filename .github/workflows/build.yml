@@ -105,19 +105,6 @@ jobs:
       - run: SA_RAR5_TARGETS=linux-x64-gnu node scripts/install-rar5-platforms.mjs
       - run: npx vitest run test/js7z-rar.test.ts
 
-  test-snappy-wasm:
-    name: Test snappy WASI fallback
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - run: npm ci
-      - name: Stage snappy native + WASI assets
-        run: node scripts/install-snappy-platforms.mjs
-      - run: npx vitest run test/snappy-wasm.test.ts
-
   release:
     needs: build
     # Tag pushes release automatically; a manual dispatch releases when a

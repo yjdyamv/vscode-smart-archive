@@ -28,8 +28,7 @@ type TestFormat =
   | "tar.xz"
   | "tar.zst"
   | "tar.lz4"
-  | "tar.br"
-  | "tar.sz";
+  | "tar.br";
 
 export interface TestCompressOptions {
   password?: string;

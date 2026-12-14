@@ -16,7 +16,6 @@ import { DEFAULT_MAX_ARCHIVE_SIZE, DEFAULT_MAX_EXTRACT_TOTAL_SIZE } from "../con
 import { applyEngineConfig, DEFAULT_ENGINE_CONFIG } from "../engines/engine-config";
 import { logger, setHistoryBudget } from "./logger";
 import type { EngineConfig } from "../engines/worker/types";
-import type { SnappyBackend } from "../engines/snappy-codec";
 import {
   DEFAULT_LOG_HISTORY_BYTES,
   MAX_LOG_HISTORY_BYTES,
@@ -60,7 +59,6 @@ export function readEngineConfig(): EngineConfig {
       "bundled",
       "wasm",
     ]),
-    snappyBackend: validBackend(config.get("backend.snappy", DEFAULT_ENGINE_CONFIG.snappyBackend)),
     tarBackend: validTarBackend(config.get("backend.wasmTar", DEFAULT_ENGINE_CONFIG.tarBackend)),
     compressionLevel: config.get(
       "default.compressionLevel",
@@ -72,10 +70,6 @@ export function readEngineConfig(): EngineConfig {
         : DEFAULT_ENGINE_CONFIG.workerMemoryMb,
     logLevel: validLogLevel(config.get("log.level", DEFAULT_ENGINE_CONFIG.logLevel)),
   };
-}
-
-function validBackend(raw: string): SnappyBackend {
-  return raw === "native" || raw === "wasm" ? raw : "auto";
 }
 
 /** Validate the tar backend value against its allowed tiers (node-tar, 7zz-wasm). */

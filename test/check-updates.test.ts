@@ -5,7 +5,7 @@
  * network is touched: a registry/API outage must never make these tests
  * flaky, and the "unavailable" degradation is itself asserted.
  *
- * The npm engines (7zip-zstd-native, snappy, 7zip-zstd-wasm) are read from
+ * The npm engines (7zip-zstd-native, 7zip-zstd-wasm) are read from
  * the installed tree, which the fixtures below materialise in a temp dir — the
  * same `<nodeModulesDir>/<pkg>/package.json` layout the real run uses. The
  * rar-rs CLI pin lives in scripts/lib/releases.mjs and is compared against its
@@ -36,7 +36,6 @@ function makeFetchJson(stubs: Record<string, unknown>) {
 
 const githubUpstream = `https://api.github.com/repos/mcmilk/7-Zip-zstd/releases/latest`;
 const npm7zNative = `https://registry.npmjs.org/7zip-zstd-native/latest`;
-const npmSnappy = `https://registry.npmjs.org/snappy/latest`;
 const npm7zz = `https://registry.npmjs.org/7zip-zstd-wasm/latest`;
 const githubRar = `https://api.github.com/repos/yjdyamv/rar-rs/releases/latest`;
 
@@ -46,7 +45,6 @@ const UPSTREAM_TAG = "v26.05-v1.5.7-R1";
 /** Versions the fixtures install unless a test overrides them. */
 const INSTALLED = {
   "7zip-zstd-native": "26.5.0",
-  snappy: "7.3.3",
   "7zip-zstd-wasm": "26.5.0",
 };
 
@@ -67,13 +65,11 @@ function installedTree(versions: Record<string, string> = INSTALLED): string {
 /** Every npm engine reports the fixture versions. */
 function registryStubs({
   sevenZipNative = "26.5.0",
-  snappy = "7.3.3",
   sevenZipWasm = "26.5.0",
   rar = `v${RAR5_VERSION}`,
 } = {}) {
   return {
     [npm7zNative]: { version: sevenZipNative },
-    [npmSnappy]: { version: snappy },
     [npm7zz]: { version: sevenZipWasm },
     [githubRar]: { tag_name: rar },
   };
@@ -86,8 +82,8 @@ describe("checkUpdates", () => {
       ...registryStubs(),
     });
     const results = await checkUpdates({ fetchJson, nodeModulesDir: installedTree() });
-    expect(results.map((r) => r.key)).toEqual(["7-Zip ZS", "7zz", "rar5", "snappy"]);
-    expect(results.map((r) => r.status)).toEqual(Array(4).fill("up-to-date"));
+    expect(results.map((r) => r.key)).toEqual(["7-Zip ZS", "7zz", "rar5"]);
+    expect(results.map((r) => r.status)).toEqual(Array(3).fill("up-to-date"));
     expect(hasUpdate(results)).toBe(false);
   });
 
@@ -142,34 +138,14 @@ describe("checkUpdates", () => {
     expect(rar5.url).toBe("https://github.com/yjdyamv/rar-rs/releases/tag/v0.23.0");
   });
 
-  it("flags a newer snappy release against the installed version", async () => {
-    const fetchJson = makeFetchJson({ ...registryStubs({ snappy: "7.5.0" }) });
-    const results = await checkUpdates({ fetchJson, nodeModulesDir: installedTree() });
-    const snappy = results.find((r) => r.key === "snappy")!;
-    expect(snappy.status).toBe("update-available");
-    expect(snappy.current).toBe("7.3.3");
-    expect(snappy.latest).toBe("7.5.0");
-  });
-
-  it("reports a blocked snappy release (7.4.0) as blocked, not an update", async () => {
-    const fetchJson = makeFetchJson({ ...registryStubs({ snappy: "7.4.0" }) });
-    const results = await checkUpdates({ fetchJson, nodeModulesDir: installedTree() });
-    const snappy = results.find((r) => r.key === "snappy")!;
-    expect(snappy.status).toBe("blocked");
-    expect(snappy.latest).toBe("7.4.0");
-    expect(snappy.reason).toMatch(/snappy-wasm32-wasi/);
-    expect(hasUpdate(results)).toBe(false);
-  });
-
   it("degrades to unavailable per-check on network errors, without throwing", async () => {
     const fetchJson = makeFetchJson({
       [npm7zNative]: new Error("network down"),
-      [npmSnappy]: new Error("network down"),
       [npm7zz]: new Error("network down"),
       [githubRar]: new Error("network down"),
     });
     const results = await checkUpdates({ fetchJson, nodeModulesDir: installedTree() });
-    expect(results).toHaveLength(4);
+    expect(results).toHaveLength(3);
     for (const r of results) expect(r.status).toBe("unavailable");
     expect(hasUpdate(results)).toBe(false);
   });
@@ -180,7 +156,7 @@ describe("checkUpdates", () => {
       fetchJson,
       nodeModulesDir: path.join(tmpDir("checkupd-"), "does-not-exist"),
     });
-    for (const key of ["7-Zip ZS", "7zz", "snappy"]) {
+    for (const key of ["7-Zip ZS", "7zz"]) {
       expect(results.find((r) => r.key === key)!.status, key).toBe("unavailable");
     }
     // The rar-rs CLI pin does not depend on node_modules.

@@ -1,9 +1,9 @@
 /**
  * Codec progress tests — Smart Archiver VSCode Extension
  *
- * Verifies that the wrapped-format codecs (zstd/lz4/brotli/snappy) report
+ * Verifies that the wrapped-format codecs (zstd/lz4/brotli) report
  * determinate progress (message + increment) while compressing, so the
- * tar.zst / tar.lz4 / tar.br / tar.sz formats get a real progress bar.
+ * tar.zst / tar.lz4 / tar.br formats get a real progress bar.
  */
 
 import { describe, it, expect } from "vitest";
@@ -11,7 +11,6 @@ import * as fs from "fs";
 import * as path from "path";
 import * as crypto from "node:crypto";
 import { lz4CompressFile } from "../src/engines/lz4-codec";
-import { snappyCompressFile } from "../src/engines/snappy-codec";
 import { brotliCompressFile } from "../src/engines/brotli-codec";
 import { zstdCompressFile, setSystemZstdPathForTest } from "../src/engines/zstd-codec";
 import { applyEngineConfig, DEFAULT_ENGINE_CONFIG } from "../src/engines/engine-config";
@@ -43,16 +42,6 @@ describe("codec compress progress", () => {
     const output = input + ".lz4";
     const reports: { message?: string; increment?: number }[] = [];
     await lz4CompressFile(input, output, 5, { report: (r) => reports.push(r) });
-    expect(fs.existsSync(output)).toBe(true);
-    expectDeterminateProgress(reports);
-    fs.rmSync(path.dirname(input), { recursive: true, force: true });
-  });
-
-  it("snappy reports message + increment", async () => {
-    const input = makeInput("in.tar");
-    const output = input + ".sz";
-    const reports: { message?: string; increment?: number }[] = [];
-    await snappyCompressFile(input, output, 5, { report: (r) => reports.push(r) });
     expect(fs.existsSync(output)).toBe(true);
     expectDeterminateProgress(reports);
     fs.rmSync(path.dirname(input), { recursive: true, force: true });

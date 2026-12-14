@@ -134,7 +134,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // Invalidate cached engine detection when the relevant setting changes, so
   // switching sevenZBackend (e.g. to "bundled") applies without a window
   // reload. applyHostConfig already re-applies the other engine settings
-  // (including zstd/rar5/snappy backend cache resets via engine-config).
+  // (including zstd/rar5 backend cache resets via engine-config).
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
       applyHostConfig();

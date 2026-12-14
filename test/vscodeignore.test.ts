@@ -1,11 +1,9 @@
 /**
  * VSIX packaging whitelist tests — Smart Archiver VSCode Extension
  *
- * .vscodeignore excludes the whole node_modules tree and re-includes only
- * the packages the external runtime require chain needs. Regression: tslib
- * was missing, so RAR5 WASM compression failed in the installed extension
- * ("Cannot find module 'tslib'" from @tybys/wasm-util). Every module the
- * require chain touches must stay whitelisted.
+ * Verifies the VSIX packaging whitelist — the external runtime require chain
+ * (7zz native/WASM, codicons) must stay re-included even though the rest of
+ * node_modules is excluded.
  */
 
 import { describe, it, expect } from "vitest";
@@ -15,11 +13,8 @@ import { resolve } from "path";
 const ignore = readFileSync(resolve(__dirname, "../.vscodeignore"), "utf8");
 
 const RUNTIME_REQUIRE_CHAIN = [
-  "node_modules/@napi-rs/wasm-runtime",
-  "node_modules/@emnapi",
-  "node_modules/@tybys",
-  "node_modules/tslib",
-  "node_modules/snappy",
+  "node_modules/7zip-zstd-wasm",
+  "node_modules/7zip-zstd-native",
   "node_modules/@vscode/codicons",
 ];
 

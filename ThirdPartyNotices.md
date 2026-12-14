@@ -7,8 +7,10 @@ Smart Archiver uses the following third-party libraries, each under its own lice
 
 ## Native Modules (distributed as separate binaries)
 
-All four are npm dependencies; earlier releases staged some under `vendor/`
-with download scripts, which is why old notices name paths.
+All are third-party components; the 7-Zip packages and codicons come from npm,
+while the rar-rs CLI is staged under `vendor/rar5` from its GitHub release.
+Earlier releases also staged some npm payloads under `vendor/`, which is why
+old notices name paths.
 
 | Package | License | Source |
 | --------- | --------- | -------- |

@@ -12,7 +12,7 @@
  *
  * Usage:
  *   node scripts/bump-deps.mjs                # bump everything available
- *   node scripts/bump-deps.mjs 7z rar5        # only the named deps (7z 7zz rar5 snappy)
+ *   node scripts/bump-deps.mjs 7z rar5        # only the named deps (7z 7zz rar5)
  *   node scripts/bump-deps.mjs --dry-run      # report the plan, change nothing
  *   node scripts/bump-deps.mjs --skip-verify  # skip the verify step
  *
@@ -29,7 +29,7 @@ import fs from "fs";
 import path from "path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { defaultFetchJson, SNAPPY_BLOCKED_VERSIONS } from "./check-updates.mjs";
+import { defaultFetchJson } from "./check-updates.mjs";
 import { RAR5_REPO, RAR5_VERSION } from "./lib/releases.mjs";
 
 const SCRIPTS_DIR = import.meta.dirname;
@@ -48,7 +48,7 @@ export function stripCaret(v) {
 
 /**
  * One planned update:
- *   key        — "7z" | "7zz" | "rar5" | "snappy"
+ *   key        — "7z" | "7zz" | "rar5"
  *   name       — human-readable label
  *   current    — declared version range today (e.g. "^26.5.0")
  *   latest     — version to bump to
@@ -77,8 +77,7 @@ export async function planUpdates({
   const declared = readDeclaredDeps(rootPkg);
 
   // npm engines: package.json + lockfile are the only pin, so a newer registry
-  // version is the whole plan. snappy additionally stages prebuilds via its
-  // installer and has a known-broken release that must never be offered.
+  // version is the whole plan.
   for (const engine of [
     {
       key: "7z",
@@ -92,23 +91,10 @@ export async function planUpdates({
       pkg: "7zip-zstd-wasm",
       installers: [],
     },
-    {
-      key: "snappy",
-      name: "snappy (npm)",
-      pkg: "snappy",
-      installers: ["install-snappy-platforms.mjs"],
-      blocked: SNAPPY_BLOCKED_VERSIONS,
-    },
   ]) {
     const latest = await npmLatestVersion(engine.pkg, fetchJson);
     const current = declared[engine.pkg];
     if (current === undefined) continue; // not a declared dependency
-    const blockedReason = engine.blocked?.get(latest);
-    if (blockedReason) {
-      // Known-broken release: do NOT plan a bump.
-      console.warn(`[bump-deps] ${engine.pkg} ${latest} is blocked from bumping: ${blockedReason}`);
-      continue;
-    }
     if (stripCaret(current) === latest) continue;
     updates.push({
       key: engine.key,
@@ -202,7 +188,7 @@ async function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
   const skipVerify = args.includes("--skip-verify");
-  const only = args.filter((a) => ["7z", "7zz", "rar5", "snappy"].includes(a));
+  const only = args.filter((a) => ["7z", "7zz", "rar5"].includes(a));
 
   const updates = await planUpdates();
   const selected = only.length > 0 ? updates.filter((u) => only.includes(u.key)) : updates;

@@ -242,11 +242,6 @@ export async function j7zDecompress(buf: Buffer, pw = ""): Promise<Record<string
 
 import * as zlib from "node:zlib";
 
-const snappy: {
-  compressSync: (data: Buffer | Uint8Array) => Buffer;
-  uncompressSync: (data: Buffer) => Buffer;
-} = require("snappy");
-
 export async function createWrapped(files: Record<string, string>, ext: string): Promise<Buffer> {
   const j1 = await JS7z();
   try {
@@ -272,12 +267,6 @@ export async function createWrapped(files: Record<string, string>, ext: string):
           params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 },
         }),
       );
-    }
-    if (ext === "tar.sz" || ext === "tsz") {
-      const compressed = snappy.compressSync(tb);
-      const lenBuf = Buffer.alloc(4);
-      lenBuf.writeUInt32LE(compressed.length, 0);
-      return Buffer.concat([lenBuf, compressed]);
     }
     const j2 = await JS7z();
     try {

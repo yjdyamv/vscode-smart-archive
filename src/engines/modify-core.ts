@@ -38,7 +38,6 @@ import { prepareExclusions, isPathExcluded, type ExclusionSet } from "../utils/e
 import { zstdCompress } from "./zstd-codec";
 import { brotliCompress, brotliDecompress } from "./brotli-codec";
 import { lz4Compress, lz4Decompress } from "./lz4-codec";
-import { snappyCompress, snappyDecompress } from "./snappy-codec";
 import { currentCompressionLevel, setCompressionLevel } from "./compression-level";
 import { JS7z } from "./js7z-factory";
 import { disposeJS7z } from "./js7z-lifecycle";
@@ -93,12 +92,6 @@ export async function withWrappedArchiveCore(
       js7z.FS.mkdir(tmpDir);
       js7z.FS.writeFile(`/${innerTarName}`, innerTar);
       js7z.FS.writeFile(`${tmpDir}/${innerTarName}`, innerTar);
-    } else if (ext === ".tar.sz" || ext === ".tsz") {
-      const innerTar = await snappyDecompress(new Uint8Array(data));
-      innerTarName = path.basename(archivePath, ext) + ".tar";
-      js7z.FS.mkdir(tmpDir);
-      js7z.FS.writeFile(`/${innerTarName}`, innerTar);
-      js7z.FS.writeFile(`${tmpDir}/${innerTarName}`, innerTar);
     } else {
       js7z.FS.mkdir(tmpDir);
       js7z.FS.writeFile(`/${archiveName}`, data);
@@ -139,8 +132,6 @@ export async function withWrappedArchiveCore(
           new Uint8Array(modifiedTar),
           currentCompressionLevel(),
         );
-      } else if (wrapExt === "sz") {
-        compressedData = await snappyCompress(new Uint8Array(modifiedTar));
       } else {
         // Use a fresh instance for recompression — reusing js7z2 after
         // callMain (7z d/7z rn) causes the second callMain (7z a) to hang.
@@ -724,12 +715,6 @@ export async function previewFileCore(
       // decompression), then the inner tar is fed to 7z for extraction.
       const buf = fs.readFileSync(archivePath);
       const innerTar = await brotliDecompress(new Uint8Array(buf));
-      const tarName = path.basename(archivePath, archiveExt) + ".tar";
-      archiveFsPath = `/${tarName}`;
-      writeLargeVFS(js7z, archiveFsPath, innerTar);
-    } else if (archiveExt === ".tar.sz" || archiveExt === ".tsz") {
-      const buf = fs.readFileSync(archivePath);
-      const innerTar = await snappyDecompress(new Uint8Array(buf));
       const tarName = path.basename(archivePath, archiveExt) + ".tar";
       archiveFsPath = `/${tarName}`;
       writeLargeVFS(js7z, archiveFsPath, innerTar);

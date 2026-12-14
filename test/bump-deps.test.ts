@@ -30,14 +30,12 @@ function makeFetchJson(stubs: Record<string, unknown>) {
 }
 
 const npm7zNative = `https://registry.npmjs.org/7zip-zstd-native/latest`;
-const npmSnappy = `https://registry.npmjs.org/snappy/latest`;
 const npm7zz = `https://registry.npmjs.org/7zip-zstd-wasm/latest`;
 const githubRar = `https://api.github.com/repos/yjdyamv/rar-rs/releases/latest`;
 
 /** Declared dependency versions the fixtures start from. */
 const DECLARED = {
   "7zip-zstd-native": "^26.5.0",
-  snappy: "^7.3.3",
   "7zip-zstd-wasm": "^26.5.0",
 };
 
@@ -51,13 +49,11 @@ function rootPkg(deps: Record<string, string> = DECLARED): string {
 /** Registry stubs that match the declared versions. */
 function npmStubs({
   sevenZipNative = "26.5.0",
-  snappy = "7.3.3",
   sevenZipWasm = "26.5.0",
   rar = `v${RAR5_VERSION}`,
 } = {}) {
   return {
     [npm7zNative]: { version: sevenZipNative },
-    [npmSnappy]: { version: snappy },
     [npm7zz]: { version: sevenZipWasm },
     [githubRar]: { tag_name: rar },
   };
@@ -101,32 +97,9 @@ describe("planUpdates", () => {
     expect(rar5.installers).toEqual(["install-rar5-platforms.mjs"]);
   });
 
-  it("plans a snappy bump when the registry is ahead of the declaration", async () => {
-    const fetchJson = makeFetchJson({ ...npmStubs({ snappy: "7.5.0" }) });
-    const updates = await planUpdates({ fetchJson, rootPkg: rootPkg() });
-    const snappy = updates.find((u) => u.key === "snappy")!;
-    expect(snappy.pkg).toBe("snappy");
-    expect(snappy.current).toBe("^7.3.3");
-    expect(snappy.latest).toBe("7.5.0");
-    expect(snappy.installers).toEqual(["install-snappy-platforms.mjs"]);
-  });
-
-  it("does not plan a snappy bump for a blocked release (7.4.0, upstream #352)", async () => {
-    const fetchJson = makeFetchJson({ ...npmStubs({ snappy: "7.4.0" }) });
-    const updates = await planUpdates({ fetchJson, rootPkg: rootPkg() });
-    expect(updates.find((u) => u.key === "snappy")).toBeUndefined();
-  });
-
-  it("ignores snappy when the declared version already matches", async () => {
-    const fetchJson = makeFetchJson({ ...npmStubs() });
-    const updates = await planUpdates({ fetchJson, rootPkg: rootPkg({ snappy: "7.3.3" }) });
-    expect(updates.find((u) => u.key === "snappy")).toBeUndefined();
-  });
-
   it("skips npm engines when the root package.json is missing (rar-rs is independent)", async () => {
     const fetchJson = makeFetchJson({
       ...npmStubs({
-        snappy: "7.9.9",
         sevenZipWasm: "26.9.9",
         rar: "v0.99.0",
         sevenZipNative: "27.0.0",

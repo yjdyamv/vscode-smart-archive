@@ -30,7 +30,6 @@ import { isNotAnArchiveError } from "../utils/errors";
 import { JS7z } from "./js7z-factory";
 import { brotliDecompress } from "./brotli-codec";
 import { lz4Decompress } from "./lz4-codec";
-import { snappyDecompress } from "./snappy-codec";
 
 /**
  * Write a potentially large Uint8Array to VFS in chunks to avoid
@@ -145,13 +144,6 @@ export async function listViaExtract(
       const innerTar = await brotliDecompress(new Uint8Array(buf));
       const innerName = path.basename(filePath, ext) + ".tar";
       logger.info({ event: "fileListing.extract.brotli", size: innerTar.length });
-      return extractAndList(innerName, innerTar);
-    }
-
-    if (ext === ".tar.sz" || ext === ".tsz") {
-      const innerTar = await snappyDecompress(new Uint8Array(buf));
-      const innerName = path.basename(filePath, ext) + ".tar";
-      logger.info({ event: "fileListing.extract.snappy", size: innerTar.length });
       return extractAndList(innerName, innerTar);
     }
 

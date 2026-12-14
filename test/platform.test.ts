@@ -1,10 +1,9 @@
 /**
  * libc probing — Smart Archiver VSCode Extension
  *
- * `parseGlibcVersion` feeds the napi-rs loaders' gnu-vs-musl decision (see
- * engines/snappy-codec.ts), so the accepted banners must match what real
- * distros print: a shape we fail to parse degrades the native codec path
- * silently. Each case below is a verbatim `ldd --version` first line.
+ * `parseGlibcVersion` and `isMusl` back the platform probe used when the
+ * extension needs to distinguish glibc from musl hosts. Each case below is a
+ * verbatim `ldd --version` first line.
  */
 
 import { describe, expect, it } from "vitest";

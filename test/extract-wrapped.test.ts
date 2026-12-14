@@ -2,14 +2,14 @@
  * Selective-extraction unit tests — Smart Archiver VSCode Extension
  *
  * extractSelectedCore, both branches:
- *   - wrapped (tar.gz / tar.zst / tar.lz4 / tar.br / tar.sz): outer layer →
+ *   - wrapped (tar.gz / tar.zst / tar.lz4 / tar.br): outer layer →
  *     inner tar → selected paths
  *   - plain (7z): single-step extraction
  *
  * Regressions: the inner tar was read from the VFS root instead of the
  * outer-extraction scratch dir (FS.ErrnoError 44, mangled to
  * "[object Object]" at the worker boundary), and the codec-based wrapped
- * formats (lz4/br/sz) stage the inner tar at the VFS root — both branches
+ * formats (lz4/br) stage the inner tar at the VFS root — both branches
  * must read from where they wrote.
  */
 
@@ -49,7 +49,7 @@ function collectFiles(dir: string): Map<string, string> {
 }
 
 describe("extractSelectedCore wrapped", () => {
-  for (const ext of ["tar.gz", "tar.zst", "tar.lz4", "tar.br", "tar.sz"] as const) {
+  for (const ext of ["tar.gz", "tar.zst", "tar.lz4", "tar.br"] as const) {
     it(`extracts selected paths from .${ext}`, async () => {
       const td = tmpDir(`sat_ext_${ext.replace(".", "_")}_`);
       const archive = await buildWrappedArchive(td, ext);

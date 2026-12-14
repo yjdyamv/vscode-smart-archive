@@ -47,10 +47,8 @@ function lddOutput(): string | null {
  * glibc version of the running host (e.g. "2.35"), or null when the host is
  * not glibc or the version cannot be determined.
  *
- * Exists because some dependency loaders (napi-rs natives) decide gnu vs musl
- * from a runtime probe that is unreliable inside an extension host; they need
- * a glibc version string, and a real one is preferable to a fabricated
- * placeholder. See `engines/snappy-codec.ts`.
+ * Kept as a small platform probe for callers that need to distinguish glibc
+ * from musl when picking a native binary.
  */
 export function glibcVersion(): string | null {
   const out = lddOutput();

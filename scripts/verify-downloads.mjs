@@ -18,13 +18,10 @@ import path from "path";
  *
  * Usage:
  *   node scripts/verify-downloads.mjs            # every downloading installer
- *   node scripts/verify-downloads.mjs snappy     # only the named ones
+ *   node scripts/verify-downloads.mjs rar5       # only the named ones
  */
 
-const STEPS = [
-  ["snappy", "install-snappy-platforms.mjs", {}],
-  ["rar5", "install-rar5-platforms.mjs", {}],
-];
+const STEPS = [["rar5", "install-rar5-platforms.mjs", {}]];
 
 const args = process.argv.slice(2);
 const selected = args.length === 0 ? STEPS : STEPS.filter(([name]) => args.includes(name));

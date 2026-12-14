@@ -34,7 +34,6 @@ import { toBinaryVolumeSize } from "../utils/volume-sizes-core";
 import { zstdCompressFile } from "./zstd-codec";
 import { lz4CompressFile } from "./lz4-codec";
 import { brotliCompressFile } from "./brotli-codec";
-import { snappyCompressFile } from "./snappy-codec";
 import { createTarFile } from "./tar-writer";
 import { logger } from "../utils/logger-core";
 import { validatePassword } from "../utils/security";
@@ -317,11 +316,6 @@ export async function compressWith7z(
           const brOut = path.join(path.dirname(tarDiskPath), "_tmp.tar.br");
           await brotliCompressFile(tarDiskPath, brOut, options.level, compressProgress);
           compressedData = new Uint8Array(fs.readFileSync(brOut));
-        } else if (wrapExt === "sz") {
-          compressProgress?.report({ message: t("compress.compressingTar", wrapExt) });
-          const szOut = path.join(path.dirname(tarDiskPath), "_tmp.tar.sz");
-          await snappyCompressFile(tarDiskPath, szOut, options.level, compressProgress);
-          compressedData = new Uint8Array(fs.readFileSync(szOut));
         } else {
           compressProgress?.report({ message: t("compress.compressingTar", wrapExt) });
           const js7z2 = await JS7z({

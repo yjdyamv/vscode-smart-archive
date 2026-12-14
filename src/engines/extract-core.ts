@@ -14,7 +14,6 @@ import type { JS7zInstance } from "../types";
 import { streamToVFS } from "./vfs-io";
 import { lz4Decompress } from "./lz4-codec";
 import { brotliDecompress } from "./brotli-codec";
-import { snappyDecompress } from "./snappy-codec";
 import {
   getFullExt,
   isWrappedFormat,
@@ -210,12 +209,6 @@ export async function extractSelectedCore(
       } else if (ext === ".tar.br" || ext === ".tbr") {
         const buf = fs.readFileSync(archivePath);
         const innerTar = await brotliDecompress(new Uint8Array(buf));
-        innerTarName = path.basename(archivePath, ext) + ".tar";
-        innerTarVfsPath = `/${innerTarName}`;
-        js7z.FS.writeFile(innerTarVfsPath, innerTar);
-      } else if (ext === ".tar.sz" || ext === ".tsz") {
-        const buf = fs.readFileSync(archivePath);
-        const innerTar = await snappyDecompress(new Uint8Array(buf));
         innerTarName = path.basename(archivePath, ext) + ".tar";
         innerTarVfsPath = `/${innerTarName}`;
         js7z.FS.writeFile(innerTarVfsPath, innerTar);

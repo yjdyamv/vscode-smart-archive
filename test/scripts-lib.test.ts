@@ -116,7 +116,7 @@ describe("extractNodeFromTgz", () => {
   it("extracts the first .node file from a gzipped npm tarball", () => {
     const payload = Buffer.from("node-bytes");
     const tar = Buffer.concat([
-      tarEntry("package/snappy.linux-x64-gnu.node", payload),
+      tarEntry("package/rar-rs-napi.linux-x64-gnu.node", payload),
       Buffer.alloc(1024),
     ]);
     const tgz = zlib.gzipSync(tar);

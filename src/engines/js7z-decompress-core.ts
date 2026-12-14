@@ -31,7 +31,6 @@ import {
 } from "../constants";
 import { brotliDecompressFile } from "./brotli-codec";
 import { lz4DecompressFile } from "./lz4-codec";
-import { snappyDecompressFile } from "./snappy-codec";
 import { zstdDecompress } from "./zstd-codec";
 
 /**
@@ -121,13 +120,6 @@ export async function decompressWith7z(
   if (getWrapExtension(ext) === "lz4") {
     await decompressCodecWrapper(options, progress, token, "sal_", ext, (input, tmpTar) =>
       lz4DecompressFile(input, tmpTar),
-    );
-    return;
-  }
-
-  if (getWrapExtension(ext) === "sz") {
-    await decompressCodecWrapper(options, progress, token, "sas_", ext, (input, tmpTar) =>
-      snappyDecompressFile(input, tmpTar),
     );
     return;
   }

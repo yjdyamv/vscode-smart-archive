@@ -10,7 +10,7 @@ Create, extract, and browse archives in VS Code — powered by a **bundled nativ
 
 ## Features
 
-- **Compress** to 7z, ZIP, RAR5, TAR, WIM, tar.gz/bz2/xz/zst/lz4/br/sz — **extract** 40+ formats (everything 7-Zip reads)
+- **Compress** to 7z, ZIP, RAR5, TAR, WIM, tar.gz/bz2/xz/zst/lz4/br — **extract** 40+ formats (everything 7-Zip reads)
 - **AES-256 encryption** for 7z/zip/rar5 (header encryption, recovery records)
 - **Archive browser** — search, multi-select, add/delete/rename in place, preview, copy/paste
 - **Multi-volume** — RAR `.r00`/`.partN`, split 7z/zip `.001`
@@ -34,7 +34,7 @@ Browser keys: `↑↓`/`PgUp`/`PgDn`/`Home`/`End` move · `Space` toggle · `Ent
 
 Node 24 (what CI uses); `npm ci` in the repo root also installs `webview-ui`. Both commands below restore `.vscodeignore` when they finish.
 
-- `npm run package:cross` — one universal `.vsix` bundling every platform's native 7zz/rar-rs CLI/snappy binaries (~35 MB). This is what CI builds, attaches to each GitHub release, and publishes to both the VS Code Marketplace and Open VSX.
+- `npm run package:cross` — one universal `.vsix` bundling every platform's native 7zz/rar-rs CLI binaries (~40 MB). This is what CI builds, attaches to each GitHub release, and publishes to both the VS Code Marketplace and Open VSX.
 - `npm run package:targets` — one `.vsix` per VS Code target (`win32-x64`, `win32-arm64`, `linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`), each keeping only its own native binaries (~7-12 MB; `darwin-x64` has no rar-rs CLI upstream, so RAR creation is unavailable there). Append target names to build a subset: `node scripts/package-target.mjs win32-x64 darwin-arm64`.
 
 Target builds are not wired into CI yet: a platform-trimmed package only pays off if the Marketplace carries a variant for that *same* version, so shipping one costs an extra publish per target on every release (`vsce publish --oidc --target <target> --packagePath <vsix>` — trusted publishing makes this possible without a PAT). Until that per-target release matrix exists, the universal package is what CI publishes and the only variant either marketplace offers.

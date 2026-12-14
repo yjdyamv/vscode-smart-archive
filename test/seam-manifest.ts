@@ -82,7 +82,6 @@ export const SEAM_COVERED: Record<string, string[]> = {
     "rar5-rebuild-e2e.test.ts",
   ],
   "src/engines/select-engine.ts": ["select-engine.test.ts"],
-  "src/engines/snappy-codec.ts": ["backend-config.test.ts", "codec-progress.test.ts"],
   "src/engines/system7z.ts": [
     "api.test.ts",
     "delete-progress.test.ts",
@@ -94,7 +93,6 @@ export const SEAM_COVERED: Record<string, string[]> = {
     "system7z.test.ts",
   ],
   "src/engines/tar-writer.ts": ["compress-decompress.test.ts"],
-  "src/engines/wasi-dispose.ts": ["wasi-dispose.test.ts"],
   "src/engines/worker/handler.ts": ["worker.test.ts"],
   "src/engines/worker/runner.ts": ["runner.test.ts", "setupRunner.ts"],
   "src/engines/worker/types.ts": ["backend-config.test.ts", "worker.test.ts"],

@@ -385,12 +385,11 @@ function resolveMethodForBinary(binaryPath: string, wanted: SevenZipMethod): Sev
 const ZSTD_EXTS = new Set([".zst", ".tar.zst", ".tzst"]);
 const LZ4_EXTS = new Set([".tar.lz4", ".tlz4"]);
 const BROTLI_EXTS = new Set([".tar.br", ".tbr"]);
-const SNAPPY_EXTS = new Set([".tar.sz", ".tsz"]);
 
 /**
  * Check whether system 7-Zip is usable for a given archive format.
  * tar.zst / tar.lz4 creation is impossible (7z only unpacks these),
- * tar.br / tar.lz4 / tar.sz are handled by the codec engine
+ * tar.br / tar.lz4 are handled by the codec engine
  * (native first, WASM fallback), so system 7z is bypassed for them.
  * tar.zst decompression requires v24+.
  * everything else uses system 7z when available (wrapped formats use
@@ -433,17 +432,15 @@ export function hasSystem7zForFormat(extOrLabel: string, isDecompress = false): 
     LZ4_EXTS.has(extOrLabel.toLowerCase()) || LZ4_EXTS.has("." + extOrLabel.toLowerCase());
   const isBrotli =
     BROTLI_EXTS.has(extOrLabel.toLowerCase()) || BROTLI_EXTS.has("." + extOrLabel.toLowerCase());
-  const isSnappy =
-    SNAPPY_EXTS.has(extOrLabel.toLowerCase()) || SNAPPY_EXTS.has("." + extOrLabel.toLowerCase());
 
-  // Snappy, Brotli and LZ4 are handled by the codec engine (native first,
-  // WASM fallback), bypassing system 7z — system 7z cannot decompress
-  // these formats at all.
-  if (isBrotli || isLz4 || isSnappy) {
+  // Brotli and LZ4 are handled by the codec engine (native first, WASM
+  // fallback), bypassing system 7z — system 7z cannot decompress these
+  // formats at all.
+  if (isBrotli || isLz4) {
     logger.info({
       event: "system7z.skipCodec",
       ext: extOrLabel,
-      codec: isBrotli ? "brotli" : isSnappy ? "snappy" : "lz4",
+      codec: isBrotli ? "brotli" : "lz4",
     });
     return false;
   }

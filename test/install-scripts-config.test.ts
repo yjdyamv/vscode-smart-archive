@@ -1,8 +1,8 @@
 /**
- * Config sanity for the engine dependencies: the installers' pinned hashes
- * must be well-formed, and every npm-hosted engine (7-Zip ZS native,
+ * Config sanity for the engine dependencies: the rar-rs installer's pinned
+ * hashes must be well-formed, and every npm-hosted engine (7-Zip ZS native,
  * 7-Zip ZS WASM) must be declared and installed with the files the runtime
- * actually loads. The rar-rs CLI is verified by its own installer map.
+ * actually loads.
  *
  * 7-Zip ZS native has no installer any more — it ships straight from
  * `node_modules/7zip-zstd-native` (bundled7z.ts resolves
@@ -12,11 +12,6 @@
 import { describe, it, expect } from "vitest";
 import * as fs from "fs";
 import * as path from "path";
-import {
-  EXPECTED_HASHES as HSN,
-  PACKAGES,
-  WASM_ASSETS,
-} from "../scripts/install-snappy-platforms.mjs";
 import {
   ASSET_TRIPLES,
   EXPECTED_HASHES as HRAR,
@@ -28,18 +23,6 @@ import { binAllowlist, listPackageFiles, packageIgnoreDir } from "../scripts/lib
 const HASH_RE = /^[0-9a-f]{64}$/;
 const ROOT = path.join(__dirname, "..");
 const ROOT_PKG = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-
-describe("snappy installer config", () => {
-  it("pins exactly the staged packages and WASI assets", () => {
-    expect(Object.keys(HSN).sort()).toEqual([...PACKAGES, ...WASM_ASSETS].sort());
-  });
-
-  it("hashes are 64-char lowercase hex", () => {
-    for (const [pkg, hash] of Object.entries(HSN)) {
-      expect(hash, `hash for ${pkg}`).toMatch(HASH_RE);
-    }
-  });
-});
 
 describe("rar5 CLI installer config", () => {
   it("pins one asset hash per published CLI triple", () => {

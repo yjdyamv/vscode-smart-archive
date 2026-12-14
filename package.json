@@ -49,7 +49,7 @@
     "typecheck": "tsc -p . --noEmit",
     "check": "npm run format:check && npm run lint && npm run typecheck",
     "release": "npm run check && npm run package:cross",
-    "stage:natives": "node scripts/install-snappy-platforms.mjs && node scripts/install-rar5-platforms.mjs",
+    "stage:natives": "node scripts/install-rar5-platforms.mjs",
     "verify:downloads": "node scripts/verify-downloads.mjs",
     "prepackage:cross": "node scripts/clear-native-locks.mjs",
     "package:cross": "node scripts/npm-ci-safe.mjs && node scripts/npm-ci-safe.mjs --prefix webview-ui && node scripts/package-native.mjs",
@@ -60,16 +60,12 @@
     "vscode:prepublish": "npm run stage:natives && npm run build"
   },
   "dependencies": {
-    "@emnapi/core": "^1.11.3",
-    "@emnapi/runtime": "^1.11.3",
-    "@napi-rs/wasm-runtime": "^1.2.3",
     "@vscode/codicons": "^0.0.46-24",
     "7zip-zstd-native": "^26.5.0",
     "7zip-zstd-wasm": "^26.5.0",
     "iconv-lite": "^0.7.3",
     "minimatch": "^11.0.9",
     "pino": "^10.3.1",
-    "snappy": "^7.4.4",
     "tar": "^7.5.22"
   },
   "devDependencies": {
@@ -170,12 +166,6 @@
           },
           {
             "filenamePattern": "*.tbr"
-          },
-          {
-            "filenamePattern": "*.tar.sz"
-          },
-          {
-            "filenamePattern": "*.tsz"
           },
           {
             "filenamePattern": "*.wim"
@@ -358,17 +348,17 @@
         {
           "command": "yjdyamv.smart-archiver.decompress",
           "group": "6_smartarchiver",
-          "when": "resourceFilename =~ /\\.(7z|7z\\.[0-9]+|zip|zip\\.[0-9]+|rar|r\\d{2}|tar|gz|bz2|xz|zst|wim|tgz|tbz2|tbz|txz|tzst|tlz|tlz4|tbr|lz|lzma|tar\\.gz|tar\\.bz2|tar\\.xz|tar\\.zst|tar\\.lz|tar\\.lzma|tar\\.lz4|tar\\.br|tar\\.sz|tsz|cab|arj|lzh|chm|msi|z|cpio|rpm|deb|uha|xar|iso|vhd|vmdk|fat|ntfs|squashfs|dmg|hfs|apm|mbr|vsix|elf|macho|swf|flv)$/"
+          "when": "resourceFilename =~ /\\.(7z|7z\\.[0-9]+|zip|zip\\.[0-9]+|rar|r\\d{2}|tar|gz|bz2|xz|zst|wim|tgz|tbz2|tbz|txz|tzst|tlz|tlz4|tbr|lz|lzma|tar\\.gz|tar\\.bz2|tar\\.xz|tar\\.zst|tar\\.lz|tar\\.lzma|tar\\.lz4|tar\\.br|cab|arj|lzh|chm|msi|z|cpio|rpm|deb|uha|xar|iso|vhd|vmdk|fat|ntfs|squashfs|dmg|hfs|apm|mbr|vsix|elf|macho|swf|flv)$/"
         },
         {
           "command": "yjdyamv.smart-archiver.extractTo",
           "group": "6_smartarchiver",
-          "when": "config.smart-archiver.extractTo.enabled && resourceFilename =~ /\\.(7z|7z\\.[0-9]+|zip|zip\\.[0-9]+|rar|r\\d{2}|tar|gz|bz2|xz|zst|wim|tgz|tbz2|tbz|txz|tzst|tlz|tlz4|tbr|lz|lzma|tar\\.gz|tar\\.bz2|tar\\.xz|tar\\.zst|tar\\.lz|tar\\.lzma|tar\\.lz4|tar\\.br|tar\\.sz|tsz|cab|arj|lzh|chm|msi|z|cpio|rpm|deb|uha|xar|iso|vhd|vmdk|fat|ntfs|squashfs|dmg|hfs|apm|mbr|vsix|elf|macho|swf|flv)$/"
+          "when": "config.smart-archiver.extractTo.enabled && resourceFilename =~ /\\.(7z|7z\\.[0-9]+|zip|zip\\.[0-9]+|rar|r\\d{2}|tar|gz|bz2|xz|zst|wim|tgz|tbz2|tbz|txz|tzst|tlz|tlz4|tbr|lz|lzma|tar\\.gz|tar\\.bz2|tar\\.xz|tar\\.zst|tar\\.lz|tar\\.lzma|tar\\.lz4|tar\\.br|cab|arj|lzh|chm|msi|z|cpio|rpm|deb|uha|xar|iso|vhd|vmdk|fat|ntfs|squashfs|dmg|hfs|apm|mbr|vsix|elf|macho|swf|flv)$/"
         },
         {
           "command": "yjdyamv.smart-archiver.browse",
           "group": "6_smartarchiver",
-          "when": "resourceFilename =~ /\\.(7z|7z\\.[0-9]+|zip|zip\\.[0-9]+|rar|r\\d{2}|tar|gz|bz2|xz|zst|wim|tgz|tbz2|tbz|txz|tzst|tlz|tlz4|tbr|lz|lzma|tar\\.gz|tar\\.bz2|tar\\.xz|tar\\.zst|tar\\.lz|tar\\.lzma|tar\\.lz4|tar\\.br|tar\\.sz|tsz|cab|arj|lzh|chm|msi|z|cpio|rpm|deb|uha|xar|iso|vhd|vmdk|fat|ntfs|squashfs|dmg|hfs|apm|mbr|vsix|elf|macho|swf|flv)$/"
+          "when": "resourceFilename =~ /\\.(7z|7z\\.[0-9]+|zip|zip\\.[0-9]+|rar|r\\d{2}|tar|gz|bz2|xz|zst|wim|tgz|tbz2|tbz|txz|tzst|tlz|tlz4|tbr|lz|lzma|tar\\.gz|tar\\.bz2|tar\\.xz|tar\\.zst|tar\\.lz|tar\\.lzma|tar\\.lz4|tar\\.br|cab|arj|lzh|chm|msi|z|cpio|rpm|deb|uha|xar|iso|vhd|vmdk|fat|ntfs|squashfs|dmg|hfs|apm|mbr|vsix|elf|macho|swf|flv)$/"
         },
         {
           "command": "yjdyamv.smart-archiver.repair",
@@ -398,7 +388,6 @@
             "tar.zst",
             "tar.lz4",
             "tar.br",
-            "tar.sz",
             "wim"
           ],
           "enumDescriptions": [
@@ -411,7 +400,6 @@
             "%config.default.format.tar.zst%",
             "%config.default.format.tar.lz4%",
             "%config.default.format.tar.br%",
-            "%config.default.format.tar.sz%",
             "%config.default.format.wim%"
           ],
           "description": "%config.default.format.description%"
@@ -433,7 +421,6 @@
               "tar.bz2",
               "tar.lz4",
               "tar.br",
-              "tar.sz",
               "wim"
             ]
           },
@@ -645,21 +632,6 @@
             "%config.backend.lz4.wasm%"
           ],
           "description": "%config.backend.lz4.description%"
-        },
-        "smart-archiver.backend.snappy": {
-          "type": "string",
-          "default": "auto",
-          "enum": [
-            "auto",
-            "native",
-            "wasm"
-          ],
-          "enumDescriptions": [
-            "%config.backend.snappy.auto%",
-            "%config.backend.snappy.native%",
-            "%config.backend.snappy.wasm%"
-          ],
-          "description": "%config.backend.snappy.description%"
         },
         "smart-archiver.backend.wasmTar": {
           "type": "string",

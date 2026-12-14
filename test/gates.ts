@@ -23,13 +23,7 @@ import { detectSystem7z } from "../src/engines/system7z";
 import { bundled7zPath, testBinary } from "../src/engines/bundled7z";
 import { resolveRarTriple } from "../src/engines/rar5-engine";
 
-export type TierName =
-  | "system7z"
-  | "bundled7zz"
-  | "rar5Cli"
-  | "systemZstd"
-  | "snappyWasm"
-  | "outBuild";
+export type TierName = "system7z" | "bundled7zz" | "rar5Cli" | "systemZstd" | "outBuild";
 
 const ROOT = path.join(__dirname, "..");
 const REPORT_DIR = path.join(ROOT, "test-results");
@@ -112,15 +106,6 @@ function probeSystemZstd(): boolean {
   }
 }
 
-function probeSnappyWasm(): boolean {
-  try {
-    const entry = require.resolve("snappy");
-    return fs.existsSync(path.join(path.dirname(entry), "snappy.wasi.cjs"));
-  } catch {
-    return false;
-  }
-}
-
 function probeOutBuild(): boolean {
   return fs.existsSync(path.join(ROOT, "out", "providers", "tempFiles.js"));
 }
@@ -152,7 +137,6 @@ const probes: Record<TierName, () => boolean> = {
   bundled7zz: probeBundled7zz,
   rar5Cli: probeRar5Cli,
   systemZstd: probeSystemZstd,
-  snappyWasm: probeSnappyWasm,
   outBuild: probeOutBuild,
 };
 

@@ -26,7 +26,6 @@ export default defineConfig({
       },
       external: [
         "vscode",
-        "snappy",
         "@vscode/codicons",
         // Wasm/native engines loaded at runtime from node_modules by absolute
         // path: 7zz.cjs resolves 7zz.wasm and its pthread worker next to

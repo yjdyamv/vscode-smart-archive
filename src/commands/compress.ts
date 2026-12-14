@@ -427,7 +427,7 @@ export async function compressCommand(
 
       // ── 2. Level (skip for single-speed codecs) ──
       case 2: {
-        const singleSpeed = ["tar.sz", "tar.lz4"].includes(format!.label);
+        const singleSpeed = ["tar.lz4"].includes(format!.label);
         if (!singleSpeed) {
           const r = await promptLevelWizard();
           if (r.kind !== "ok") {

@@ -40,7 +40,6 @@ import { COMPRESS_EXCLUDE_DEFAULTS } from "../src/constants";
 import { testCompress, testDecompress } from "./test-helpers";
 import { brotliCompress } from "../src/engines/brotli-codec";
 import { tmpDir } from "./tmp";
-import { snappy, decompressSnappyFrames } from "./shared-setup";
 
 beforeEach(() => {
   resetActiveInstances();
@@ -532,17 +531,6 @@ const codecs: WrappedCodec[] = [
     shortAlias: "tbr",
     compress: async (tar) => brotliCompress(tar, 6),
     decompress: (data: Buffer) => decompressBrotliFrames(data),
-  },
-  {
-    ext: "tar.sz",
-    shortAlias: "tsz",
-    compress: async (tar) => {
-      const compressed = snappy.compressSync(tar);
-      const lenBuf = Buffer.alloc(4);
-      lenBuf.writeUInt32LE(compressed.length, 0);
-      return Buffer.concat([lenBuf, compressed]);
-    },
-    decompress: (data: Buffer) => decompressSnappyFrames(data),
   },
 ];
 

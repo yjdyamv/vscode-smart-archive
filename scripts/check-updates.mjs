@@ -13,8 +13,6 @@
  *   2. 7-Zip ZS WASM (npm: 7zip-zstd-wasm) — registry latest vs installed.
  *   3. rar-rs CLI (GitHub release `yjdyamv/rar-rs`) — the pinned
  *      RAR5_VERSION in scripts/lib/releases.mjs vs the latest release tag.
- *   4. snappy (npm)             — registry latest vs the installed
- *      node_modules/snappy version (what install-snappy-platforms stages).
  *
  * The npm engines are read from the installed tree rather than from a pin:
  * package.json is the single source of truth for their versions now that no
@@ -105,49 +103,10 @@ async function checkSevenZip(fetchJson, nodeModulesDir) {
   return result;
 }
 
-/**
- * snappy releases that must NOT be offered as updates. snappy 7.4.0's
- * generated index.js unconditionally `import * as s from
- * "@napi-rs/snappy-wasm32-wasi"` while dropping that package from
- * optionalDependencies, so `require("snappy")` throws ERR_MODULE_NOT_FOUND
- * on every native host — and even with the package installed manually, the
- * 7.4.0 entry chain no longer loads the staged native bindings at all.
- * See https://github.com/Brooooooklyn/snappy/issues/352.
- * Remove the entry (and re-bump) once upstream ships a fix.
- */
-export const SNAPPY_BLOCKED_VERSIONS = new Map([
-  [
-    "7.4.0",
-    "index.js unconditionally imports the undeclared @napi-rs/snappy-wasm32-wasi; native loader removed (Brooooooklyn/snappy#352)",
-  ],
-]);
-
 async function loadInstalledVersion(nodeModulesDir, pkg) {
   const pkgPath = path.join(nodeModulesDir, ...pkg.split("/"), "package.json");
   if (!fs.existsSync(pkgPath)) return "unknown";
   return String(JSON.parse(fs.readFileSync(pkgPath, "utf8")).version);
-}
-
-async function checkSnappy(fetchJson, nodeModulesDir) {
-  const latestBody = await fetchJson("https://registry.npmjs.org/snappy/latest");
-  const latest = String(latestBody.version);
-  const current = await loadInstalledVersion(nodeModulesDir, "snappy");
-  const blockedReason = SNAPPY_BLOCKED_VERSIONS.get(latest);
-  return {
-    name: "snappy (npm)",
-    current,
-    latest,
-    status:
-      current === "unknown"
-        ? "unavailable"
-        : blockedReason
-          ? "blocked"
-          : current === latest
-            ? "up-to-date"
-            : "update-available",
-    ...(blockedReason ? { reason: blockedReason } : {}),
-    url: "https://www.npmjs.com/package/snappy",
-  };
 }
 
 /**
@@ -207,7 +166,6 @@ export async function checkUpdates({
       () => checkNpmEngine(fetchJson, engine, nodeModulesDir),
     ]),
     ["rar5", () => checkRarCli(fetchJson)],
-    ["snappy", () => checkSnappy(fetchJson, nodeModulesDir)],
   ];
   const results = [];
   for (const [key, fn] of checks) {
