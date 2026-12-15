@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/yjdyamv/vscode-smart-archive/actions/workflows/build.yml/badge.svg)](https://github.com/yjdyamv/vscode-smart-archive/actions/workflows/build.yml)
 
-Create, extract, and browse archives in VS Code — powered by a **bundled native 7-Zip zstd** (WASM fallback). Works out of the box, nothing to install.
+Create, extract, and browse archives in VS Code — powered by a **bundled native 7-Zip zstd** (WASM fallback) and the **native rar-rs CLI** for RAR5 creation and modification. Works out of the box, nothing to install.
 
 > RAR and WinRAR are registered trademarks of RARLAB; this extension is not affiliated with or endorsed by RARLAB.
 >
@@ -29,6 +29,12 @@ Create, extract, and browse archives in VS Code — powered by a **bundled nativ
 | Browse | Right-click archive → `Smart Archiver: Browse Contents`, or double-click it |
 
 Browser keys: `↑↓`/`PgUp`/`PgDn`/`Home`/`End` move · `Space` toggle · `Enter` extract · `Delete` remove · `F2` rename · `Ctrl+A` select all · `Ctrl+C` copy · `Esc` clear.
+
+## Engines
+
+- **7-Zip ZS native** (`7zip-zstd-native`) — default engine for non-RAR5 formats and RAR extraction; ships the `7zz` binary for each supported platform.
+- **7-Zip ZS WASM** (`7zip-zstd-wasm`) — fallback when the bundled native binary cannot load or run.
+- **rar-rs native CLI** (`vendor/rar5/<triple>/rar`) — RAR5 creation, in-place modify/delete, recovery records, and split volumes, driven with WinRAR-style switches (`a`, `x`, `lt`, `d`, `r`, `rc`, `-m`, `-p`, `-v`, `-rr`, `-rv`, …). `unrar` is staged only for the test suite; 7-Zip handles RAR extraction and the VSIX ships only `rar`.
 
 ## Packaging
 

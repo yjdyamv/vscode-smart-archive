@@ -17,7 +17,7 @@ old notices name paths.
 | @vscode/codicons | CC-BY-4.0 | <https://github.com/microsoft/vscode-codicons> |
 | 7-Zip ZS WASM (npm: 7zip-zstd-wasm) | LGPL-2.1+ with unRAR restriction | <https://github.com/yjdyamv/7-Zip-zstd-wasm> |
 | 7-Zip ZS native (npm: 7zip-zstd-native) | LGPL-2.1+ with unRAR restriction | <https://github.com/yjdyamv/7-Zip-zstd-native> |
-| rar-rs CLI (native `rar` + `unrar`, WinRAR-compatible) | BSD-2-Clause | <https://github.com/yjdyamv/rar-rs> |
+| rar-rs CLI (native `rar` shipped; `unrar` staged for tests only, WinRAR-compatible) | BSD-2-Clause | <https://github.com/yjdyamv/rar-rs> |
 
 Both 7-Zip ZS builds are compiled from 7-Zip sources, whose license adds a
 restriction (the "unRAR restriction") on the RAR decompression engine: that
