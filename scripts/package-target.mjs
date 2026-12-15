@@ -27,12 +27,17 @@
  * tree with only the unwanted platform files filtered, so a dependency bump
  * that adds a file cannot silently drop one. The vendor CLI tree is plain (not
  * re-included), so per-target exclusions work.
+ *
+ * CI wires this into the release pipeline: the build job produces these
+ * per-target VSIXes and `verify-targets.mjs` checks their contents, then the
+ * publish jobs upload one target each to the Marketplace and Open VSX. The
+ * universal VSIX stays the GitHub Release asset for manual/offline installs.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { binAllowlist } from "./lib/package-files.mjs";
 import { TARGET_ASSETS } from "./install-rar5-platforms.mjs";
 
@@ -51,7 +56,7 @@ const sevenZipDir = path.join(root, "node_modules", "7zip-zstd-native");
  * Alpine hosts install that same package. The static musl build runs on glibc
  * hosts too; linux-arm64 only exists as musl upstream.
  */
-const TARGETS = {
+export const TARGETS = {
   "win32-x64": {
     sevenZip: "win32-x64",
     rar5: ["win32-x64-msvc"],
@@ -78,9 +83,10 @@ const TARGETS = {
   },
 };
 
-const RAR5_TRIPLES = Object.keys(TARGET_ASSETS).filter((t) => TARGET_ASSETS[t]);
+export const RAR5_TRIPLES = Object.keys(TARGET_ASSETS).filter((t) => TARGET_ASSETS[t]);
+export const TARGET_NAMES = Object.keys(TARGETS);
 
-function buildTargetIgnore(original, target) {
+export function buildTargetIgnore(original, target) {
   const lines = original
     .split("\n")
     // Superseded by the generated allowlist below.
@@ -105,52 +111,59 @@ function buildTargetIgnore(original, target) {
   );
 }
 
-function targetLabel(target) {
+export function targetLabel(target) {
   return target.sevenZip ? `${target.sevenZip} 7zz` : "WASM-only (no native 7zz)";
 }
 
-const requested = process.argv.slice(2);
-const unknown = requested.filter((t) => !(t in TARGETS));
-if (unknown.length > 0) {
-  console.error(`unknown target(s): ${unknown.join(", ")}`);
-  console.error(`known: ${Object.keys(TARGETS).join(", ")}`);
-  process.exit(1);
-}
-const targets = requested.length > 0 ? requested : Object.keys(TARGETS);
+function main() {
+  const requested = process.argv.slice(2);
+  const unknown = requested.filter((t) => !(t in TARGETS));
+  if (unknown.length > 0) {
+    console.error(`unknown target(s): ${unknown.join(", ")}`);
+    console.error(`known: ${TARGET_NAMES.join(", ")}`);
+    process.exit(1);
+  }
+  const targets = requested.length > 0 ? requested : TARGET_NAMES;
 
-// `npm run package:targets` starts with `npm ci`, which wipes the staged
-// rar-rs CLI out of the tree. vsce's vscode:prepublish hook re-stages it, but
-// only *after* this script has generated the allowlist from the tree — the
-// first target then shipped no vendor CLI. Stage up front so the allowlist
-// describes the tree that is actually packaged. Idempotent, and a no-op
-// without network when everything is already there.
-for (const installer of ["install-rar5-platforms.mjs"]) {
-  execFileSync(process.execPath, [path.join(root, "scripts", installer)], {
-    stdio: "inherit",
-  });
-}
-
-const original = fs.readFileSync(ignorePath, "utf8");
-fs.copyFileSync(ignorePath, backupPath);
-const produced = [];
-try {
-  for (const name of targets) {
-    const target = TARGETS[name];
-    fs.writeFileSync(ignorePath, buildTargetIgnore(original, target));
-    const out = path.join(root, `smart-archiver-${pkg.version}-${name}.vsix`);
-    console.log(`\n▶ ${name} — ${targetLabel(target)}`);
-    execFileSync("npx", ["vsce", "package", "--target", name, "-o", out], {
-      cwd: root,
+  // `npm run package:targets` starts with `npm ci`, which wipes the staged
+  // rar-rs CLI out of the tree. vsce's vscode:prepublish hook re-stages it, but
+  // only *after* this script has generated the allowlist from the tree — the
+  // first target then shipped no vendor CLI. Stage up front so the allowlist
+  // describes the tree that is actually packaged. Idempotent, and a no-op
+  // without network when everything is already there.
+  for (const installer of ["install-rar5-platforms.mjs"]) {
+    execFileSync(process.execPath, [path.join(root, "scripts", installer)], {
       stdio: "inherit",
     });
-    produced.push([name, out, fs.statSync(out).size]);
   }
-} finally {
-  fs.copyFileSync(backupPath, ignorePath);
-  fs.rmSync(backupPath, { force: true });
+
+  const original = fs.readFileSync(ignorePath, "utf8");
+  fs.copyFileSync(ignorePath, backupPath);
+  const produced = [];
+  try {
+    for (const name of targets) {
+      const target = TARGETS[name];
+      fs.writeFileSync(ignorePath, buildTargetIgnore(original, target));
+      const out = path.join(root, `smart-archiver-${pkg.version}-${name}.vsix`);
+      console.log(`\n▶ ${name} — ${targetLabel(target)}`);
+      execFileSync("npx", ["vsce", "package", "--target", name, "-o", out], {
+        cwd: root,
+        stdio: "inherit",
+      });
+      produced.push([name, out, fs.statSync(out).size]);
+    }
+  } finally {
+    fs.copyFileSync(backupPath, ignorePath);
+    fs.rmSync(backupPath, { force: true });
+  }
+
+  const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
+  console.log("\nper-target packages:");
+  for (const [name, out, size] of produced)
+    console.log(`  ${name.padEnd(14)} ${mb(size).padStart(8)}  ${path.basename(out)}`);
 }
 
-const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
-console.log("\nper-target packages:");
-for (const [name, out, size] of produced)
-  console.log(`  ${name.padEnd(14)} ${mb(size).padStart(8)}  ${path.basename(out)}`);
+// Only run when invoked directly — tests import TARGETS / buildTargetIgnore.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

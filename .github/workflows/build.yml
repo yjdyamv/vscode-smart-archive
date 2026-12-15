@@ -43,7 +43,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      # Universal VSIX (GitHub Release / offline install) plus one trimmed
+      # VSIX per platform target (what the marketplace publish jobs upload).
+      # package-target reuses the deps and staged rar-rs CLI package:cross
+      # already installed, so it runs directly instead of `npm run
+      # package:targets` (which starts with another `npm ci`).
       - run: npm run package:cross
+      - name: Build per-target VSIXes
+        run: node scripts/package-target.mjs
+      - name: Verify packaged VSIX contents
+        run: node scripts/verify-targets.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: vsix
@@ -144,6 +153,10 @@ jobs:
           } > notes.md
           echo "Generated notes for ${TAG} (previous tag: ${PREV}):"
           cat notes.md
+      # The GitHub Release carries the universal VSIX for manual/offline
+      # installs; the marketplaces get the per-target builds below. The
+      # `vsix` artifact holds all seven files; the release `files` glob
+      # picks out the universal one.
       - uses: actions/download-artifact@v7
         with:
           name: vsix
@@ -152,14 +165,14 @@ jobs:
           # Manual dispatch names its tag explicitly; on a tag push the
           # input is empty and the action falls back to the pushing ref.
           tag_name: ${{ github.event.inputs.release_tag }}
-          files: "*.vsix"
+          files: "smart-archiver-*-native.vsix"
           body_path: notes.md
           # v3 semantics: overwrite_files replaces existing assets, and
           # body is fully replaced on re-run (append_body defaults to
           # false) — so re-running a release never accumulates notes.
           overwrite_files: true
 
-  # Publish the exact VSIX that `build` produced to the Visual Studio
+  # Publish the per-target VSIXes that `build` produced to the Visual Studio
   # Marketplace using OIDC trusted publishing — no VSCE_PAT secret.
   #
   # Requirements (outside this file): a trusted publishing policy for this
@@ -169,18 +182,35 @@ jobs:
   # audience — hence `id-token: write` below. There is no PAT fallback: if the
   # token exchange fails, the job fails loudly.
   #
-  # `--skip-duplicate` makes this idempotent: re-running the workflow for an
-  # already-published tag logs "Version X is already published" and exits 0
-  # instead of failing. Tag pushes and manual dispatches (release_tag) run it;
-  # plain builds and PRs do not.
+  # One matrix entry per VS Code target (must match `TARGETS` in
+  # scripts/package-target.mjs). `vsce publish --packagePath` reads the
+  # TargetPlatform from the VSIX manifest; passing `--target` alongside
+  # `--packagePath` is rejected. `fail-fast: false` lets every target attempt
+  # publish in one run, and `--skip-duplicate` lets a re-run heal a partial
+  # publish (already-published target+version exits 0). A published version is
+  # immutable per target, which is why the build job verifies all packages
+  # before any publish job starts.
+  #
+  # Tag pushes and manual dispatches (release_tag) run it; plain builds and
+  # PRs do not.
   publish-marketplace:
-    name: Publish to VS Code Marketplace
+    name: Publish to VS Code Marketplace (${{ matrix.target }})
     needs: build
     if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write # required for the GitHub Actions OIDC token
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - win32-x64
+          - win32-arm64
+          - linux-x64
+          - linux-arm64
+          - darwin-arm64
+          - darwin-x64
     steps:
       # Only needed so `vsce` runs from the repo root (package.json publisher
       # name, .vscodeignore-aware manifest handling); the published bytes come
@@ -191,6 +221,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      # Artifact names cannot be filtered by file name; the single `vsix`
+      # artifact contains every package and the shell step below picks this
+      # matrix entry's file and asserts it is the only match.
       - uses: actions/download-artifact@v7
         with:
           name: vsix
@@ -198,18 +231,26 @@ jobs:
       # npx instead of `npm ci`: the publish job must not re-run the repo's
       # postinstall, which downloads/stages the native binaries — those are
       # already inside the VSIX built by `build`.
-      - name: Publish VSIX with OIDC trusted publishing
+      - name: Publish target VSIX with OIDC trusted publishing
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          VSIX="$(ls -1 ./*.vsix | head -1)"
+          shopt -s nullglob
+          FILES=(./smart-archiver-*-"${TARGET}".vsix)
+          if [ "${#FILES[@]}" -ne 1 ]; then
+            echo "::error::expected exactly one VSIX for ${TARGET}, found ${#FILES[@]}"
+            exit 1
+          fi
+          VSIX="${FILES[0]}"
           echo "Publishing ${VSIX} from ${GITHUB_REF_NAME}"
           npx --yes @vscode/vsce@4 publish \
             --oidc \
             --skip-duplicate \
             --packagePath "${VSIX}"
 
-  # Same VSIX, other registry: Open VSX supports OIDC trusted publishing too,
-  # so there is no OVSX_PAT secret either.
+  # Same per-target VSIXes, other registry: Open VSX supports OIDC trusted
+  # publishing too, so there is no OVSX_PAT secret either.
   # https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing
   #
   # One-time setup outside this file: claim the `yjdyamv` namespace (open-vsx
@@ -229,17 +270,29 @@ jobs:
   # no flag to remember, and a broken registration now fails loudly instead of
   # being skipped.
   #
-  # `--skip-duplicate` mirrors the vsce job: an already-published version
-  # prints "... is already published. Skipping publish." and exits 0, so
-  # re-running a release stays green.
+  # ovsx also reads TargetPlatform from the VSIX manifest; one matrix job per
+  # target. `fail-fast: false` + `--skip-duplicate` mirror the Marketplace job:
+  # an already-published version prints "... is already published. Skipping
+  # publish." and exits 0, so re-running a release heals partial publishes and
+  # stays green.
   publish-openvsx:
-    name: Publish to Open VSX
+    name: Publish to Open VSX (${{ matrix.target }})
     needs: build
     if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write # required for the GitHub Actions OIDC token
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - win32-x64
+          - win32-arm64
+          - linux-x64
+          - linux-arm64
+          - darwin-arm64
+          - darwin-x64
     steps:
       - uses: actions/setup-node@v7
         with:
@@ -247,12 +300,20 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: vsix
-      # No checkout: ovsx takes publisher, name and version from the VSIX
-      # manifest, and the VSIX is the artifact `build` produced.
-      - name: Publish VSIX with OIDC trusted publishing
+      # No checkout: ovsx takes publisher, name, version and target platform
+      # from the VSIX manifest, and the VSIX is the artifact `build` produced.
+      - name: Publish target VSIX with OIDC trusted publishing
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          VSIX="$(ls -1 ./*.vsix | head -1)"
+          shopt -s nullglob
+          FILES=(./smart-archiver-*-"${TARGET}".vsix)
+          if [ "${#FILES[@]}" -ne 1 ]; then
+            echo "::error::expected exactly one VSIX for ${TARGET}, found ${#FILES[@]}"
+            exit 1
+          fi
+          VSIX="${FILES[0]}"
           echo "Publishing ${VSIX} from ${GITHUB_REF_NAME}"
           npx --yes ovsx@1 publish \
             -i "${VSIX}" \
