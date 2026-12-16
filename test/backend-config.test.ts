@@ -26,22 +26,15 @@ afterEach(() => {
 describe("unified backend settings (sevenZ/zstd/brotli/lz4)", () => {
   const DATA = Buffer.from("unified backend ".repeat(64));
 
-  it("zstdBackend 'wasm' round-trips (WASM forced, system + native skipped)", async () => {
+  it("zstdBackend 'wasm' round-trips (bundled native skipped)", async () => {
     applyBackends({ zstdBackend: "wasm" });
     const compressed = await zstdCompress(DATA, 3);
     const restored = Buffer.from(await zstdDecompress(compressed));
     expect(restored).toEqual(DATA);
   });
 
-  it("zstdBackend 'bundled' round-trips (system CLI skipped)", async () => {
+  it("zstdBackend 'bundled' round-trips (WASM fallback not used)", async () => {
     applyBackends({ zstdBackend: "bundled" });
-    const compressed = await zstdCompress(DATA, 3);
-    const restored = Buffer.from(await zstdDecompress(compressed));
-    expect(restored).toEqual(DATA);
-  });
-
-  it("zstdBackend 'native' round-trips (system CLI forced)", async () => {
-    applyBackends({ zstdBackend: "native" });
     const compressed = await zstdCompress(DATA, 3);
     const restored = Buffer.from(await zstdDecompress(compressed));
     expect(restored).toEqual(DATA);
@@ -61,8 +54,8 @@ describe("unified backend settings (sevenZ/zstd/brotli/lz4)", () => {
     expect(restored).toEqual(DATA);
   });
 
-  it("brotliBackend 'auto' round-trips via node:zlib", async () => {
-    applyBackends({ brotliBackend: "auto" });
+  it("brotliBackend 'bundled' round-trips through bundled 7zz (WASM fallback allowed)", async () => {
+    applyBackends({ brotliBackend: "bundled" });
     const compressed = await brotliCompress(DATA, 5);
     const restored = Buffer.from(await brotliDecompress(compressed));
     expect(restored).toEqual(DATA);

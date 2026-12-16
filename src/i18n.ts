@@ -1166,26 +1166,10 @@ const messages: Record<string, Record<Locale, string>> = {
   },
 
   // ---- Zstd ----
-  "zstd.notAvailable": {
-    en: "zstd not available. Install: winget install zstd (Win), brew install zstd (Mac), apt/dnf install zstd (Linux)",
-    "zh-cn":
-      "zstd 不可用。请安装: winget install zstd (Win), brew install zstd (Mac), apt/dnf install zstd (Linux)",
-    "zh-tw":
-      "zstd 不可用。請安裝: winget install zstd (Win), brew install zstd (Mac), apt/dnf install zstd (Linux)",
-  },
   "zstd.nativeUnavailable": {
-    en: "Built-in zstd is unavailable on this platform and the WASM engine could not complete the operation. Install a system zstd (winget/brew/apt install zstd) to compress .tar.zst here.",
-    "zh-cn":
-      "本平台无内置 zstd，且 WASM 引擎未能完成操作。请安装系统 zstd (winget/brew/apt install zstd) 以在此压缩 .tar.zst。",
-    "zh-tw":
-      "本平台無內建 zstd，且 WASM 引擎未能完成操作。請安裝系統 zstd (winget/brew/apt install zstd) 以在此壓縮 .tar.zst。",
-  },
-
-  // ---- Brotli ----
-  "brotli.7zUnavailable": {
-    en: "The bundled 7-Zip brotli backend is unavailable; using Node.js zlib instead.",
-    "zh-cn": "捆绑 7-Zip 的 brotli 后端不可用，已改用 Node.js zlib。",
-    "zh-tw": "綁定 7-Zip 的 brotli 後端不可用，已改用 Node.js zlib。",
+    en: "Built-in zstd is unavailable on this platform and the WASM engine could not complete the operation.",
+    "zh-cn": "本平台无内置 zstd，且 WASM 引擎未能完成操作。",
+    "zh-tw": "本平台無內建 zstd，且 WASM 引擎未能完成操作。",
   },
 
   // ---- Archive operations ----

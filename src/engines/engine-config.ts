@@ -23,7 +23,7 @@ import type { EngineConfig } from "./worker/types";
 import { setLocale } from "../i18n";
 import { setSecurityLimits } from "../utils/security";
 import { logger } from "../utils/logger-core";
-import { setZstdConfig, resetZstdDetectionCache } from "./zstd-codec";
+import { setZstdConfig } from "./zstd-codec";
 import { setBrotliConfig } from "./brotli-codec";
 import { setLz4Config } from "./lz4-codec";
 import { setModifyConfig } from "./modify-core";
@@ -46,10 +46,10 @@ export const DEFAULT_ENGINE_CONFIG: Required<EngineConfig> = {
     maxExtractTotalSize: DEFAULT_MAX_EXTRACT_TOTAL_SIZE,
   },
   sevenZBackend: "bundled",
-  zstdBackend: "auto",
-  brotliBackend: "auto",
-  lz4Backend: "auto",
-  tarBackend: "auto",
+  zstdBackend: "bundled",
+  brotliBackend: "bundled",
+  lz4Backend: "bundled",
+  tarBackend: "bundled",
   compressionLevel: DEFAULT_COMPRESSION_LEVEL,
   workerMemoryMb: WORKER_MEMORY_LIMIT_DEFAULT_MB,
   logLevel: "info",
@@ -68,7 +68,7 @@ export interface EngineConfigDeps {
  * DEFAULT_ENGINE_CONFIG. Re-evaluates cached backend/binding decisions so a
  * settings change never serves stale engine behaviour.
  */
-export function applyEngineConfig(config: EngineConfig, deps: EngineConfigDeps): void {
+export function applyEngineConfig(config: EngineConfig, _deps: EngineConfigDeps): void {
   const cfg = {
     ...DEFAULT_ENGINE_CONFIG,
     ...config,
@@ -79,12 +79,10 @@ export function applyEngineConfig(config: EngineConfig, deps: EngineConfigDeps):
   setSecurityLimits(cfg.limits);
   logger.setLevel(cfg.logLevel);
 
-  setZstdConfig({ zstdBackend: cfg.zstdBackend, warn: deps.warn });
-  setBrotliConfig({ backend: cfg.brotliBackend, warn: deps.warn });
+  setZstdConfig({ zstdBackend: cfg.zstdBackend });
+  setBrotliConfig({ backend: cfg.brotliBackend });
   setLz4Config({ backend: cfg.lz4Backend });
   setTarBackend(cfg.tarBackend);
   setModifyConfig({ compressionLevel: cfg.compressionLevel });
   setWorkerMemoryLimitMb(cfg.workerMemoryMb);
-
-  resetZstdDetectionCache();
 }

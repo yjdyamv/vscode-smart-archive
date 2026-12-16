@@ -63,7 +63,7 @@ function monitorOutputGrowth(
       prog.report({ message: `${pct}%`, increment: pct - lastPct });
       lastPct = pct;
     }
-  }, 200);
+  }, 25);
 }
 
 function cleanup(p: string): void {

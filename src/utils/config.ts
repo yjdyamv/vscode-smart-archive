@@ -42,23 +42,21 @@ export function readEngineConfig(): EngineConfig {
         DEFAULT_MAX_EXTRACT_TOTAL_SIZE,
       ),
     },
-    sevenZBackend: validSevenZBackend(
+    sevenZBackend: validBundledOrWasmBackend(
       config.get("backend.7z", DEFAULT_ENGINE_CONFIG.sevenZBackend),
     ),
-    zstdBackend: validEngineBackend(config.get("backend.zstd", DEFAULT_ENGINE_CONFIG.zstdBackend), [
-      "native",
-      "bundled",
-      "wasm",
-    ]),
-    brotliBackend: validEngineBackend(
-      config.get("backend.brotli", DEFAULT_ENGINE_CONFIG.brotliBackend),
-      ["native", "bundled", "wasm"],
+    zstdBackend: validBundledOrWasmBackend(
+      config.get("backend.zstd", DEFAULT_ENGINE_CONFIG.zstdBackend),
     ),
-    lz4Backend: validEngineBackend(config.get("backend.lz4", DEFAULT_ENGINE_CONFIG.lz4Backend), [
-      "bundled",
-      "wasm",
-    ]),
-    tarBackend: validTarBackend(config.get("backend.wasmTar", DEFAULT_ENGINE_CONFIG.tarBackend)),
+    brotliBackend: validBundledOrWasmBackend(
+      config.get("backend.brotli", DEFAULT_ENGINE_CONFIG.brotliBackend),
+    ),
+    lz4Backend: validBundledOrWasmBackend(
+      config.get("backend.lz4", DEFAULT_ENGINE_CONFIG.lz4Backend),
+    ),
+    tarBackend: validBundledOrWasmBackend(
+      config.get("backend.wasmTar", DEFAULT_ENGINE_CONFIG.tarBackend),
+    ),
     compressionLevel: config.get(
       "default.compressionLevel",
       DEFAULT_ENGINE_CONFIG.compressionLevel,
@@ -71,22 +69,9 @@ export function readEngineConfig(): EngineConfig {
   };
 }
 
-/** Validate the tar backend value against its allowed tiers (node-tar, 7zz-wasm). */
-function validTarBackend(raw: string): "auto" | "node-tar" | "wasm" {
-  return raw === "node-tar" || raw === "wasm" ? raw : "auto";
-}
-
-/** Validate the 7-Zip backend: only the bundled binary or the WASM worker. */
-function validSevenZBackend(raw: string): "bundled" | "wasm" {
+/** Validate a backend that only supports the bundled binary or the WASM worker. */
+function validBundledOrWasmBackend(raw: string): "bundled" | "wasm" {
   return raw === "wasm" ? "wasm" : "bundled";
-}
-
-/** Validate a unified engine-backend value against its allowed native tiers. */
-function validEngineBackend<T extends "native" | "bundled" | "wasm">(
-  raw: string,
-  nativeTiers: readonly T[],
-): T | "auto" {
-  return (raw === "wasm" || nativeTiers.includes(raw as T) ? raw : "auto") as T | "auto";
 }
 
 function validLogLevel(raw: string): "error" | "warn" | "info" | "debug" {

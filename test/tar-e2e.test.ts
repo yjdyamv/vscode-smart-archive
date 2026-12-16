@@ -261,7 +261,7 @@ describe.runIf(gate("bundled7zz"))("tar.xx command end-to-end (real engines)", (
         excludePatterns: [],
       });
     } finally {
-      setTarBackend("auto");
+      setTarBackend("bundled");
     }
 
     const extracted = await decompress({ inputPath: out, outputDir: path.join(dir, "out") });

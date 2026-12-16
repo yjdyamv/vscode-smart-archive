@@ -13,11 +13,15 @@
 
 import * as fs from "fs";
 import * as path from "path";
+import * as os from "os";
+import { spawn } from "child_process";
 import { Pack } from "tar";
 import { prepareExclusions, isPathExcluded, isTargetExcluded } from "../utils/exclude";
-import { CancelledError } from "../utils/cancellation";
+import { CancelledError, isCancellationError } from "../utils/cancellation";
 import { logger } from "../utils/logger-core";
 import { isSpecialEntry } from "../utils/security";
+import { bundled7zPath } from "./bundled7z";
+import { RUN7Z_TIMEOUT } from "../constants";
 import type { TokenLike, ProgressLike } from "../utils/cancellation";
 
 /**
@@ -202,6 +206,208 @@ function computeTotalBytes(
     }
   }
   return total;
+}
+
+function runBundled7zTar(
+  binary: string,
+  args: string[],
+  cwd: string,
+  token: TokenLike | undefined,
+  onPct: (pct: number) => void,
+): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(binary, args, {
+      cwd,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let settled = false;
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      proc.kill();
+    }, RUN7Z_TIMEOUT);
+    const cancelSub = token?.onCancellationRequested?.(() => {
+      proc.kill();
+    });
+    const handleData = (d: Buffer): void => {
+      const m = d.toString("utf8").match(/(\d{1,3})%/);
+      if (m) {
+        const pct = parseInt(m[1], 10);
+        if (pct > 0) onPct(pct);
+      }
+    };
+    proc.stdout?.on("data", handleData);
+    proc.stderr?.on("data", handleData);
+    proc.on("error", (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      cancelSub?.dispose?.();
+      logger.warn({ event: "tarWriter.native7z.spawnFailed", err, binary });
+      resolve(false);
+    });
+    proc.on("close", (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      cancelSub?.dispose?.();
+      if (token?.isCancellationRequested) {
+        reject(new CancelledError());
+        return;
+      }
+      if (timedOut) {
+        logger.warn({ event: "tarWriter.native7z.timeout", timeoutMs: RUN7Z_TIMEOUT });
+        resolve(false);
+        return;
+      }
+      if (code === 0 || code === 1) {
+        resolve(true);
+        return;
+      }
+      logger.warn({ event: "tarWriter.native7z.nonzero", code });
+      resolve(false);
+    });
+  });
+}
+
+/**
+ * Create a PAX tar with the bundled native 7zz child process. Returns false
+ * when the bundled binary is unavailable or fails, so callers can fall back
+ * to the WASM engine. The input is pre-walked into explicit entries, keeping
+ * exclusions and cycle-safe symlink handling identical to the WASM path.
+ */
+export async function createTarFileWithBundled7z(
+  outputPath: string,
+  localPaths: readonly string[],
+  token?: TokenLike,
+  excludePatterns: string[] = [],
+  progress?: ProgressLike,
+): Promise<boolean> {
+  const binary = bundled7zPath();
+  if (!binary) return false;
+  if (localPaths.length === 0) {
+    throw new Error("No files to add to TAR archive");
+  }
+
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  const exclusions = prepareExclusions(excludePatterns);
+  const targets =
+    localPaths.length > 1
+      ? localPaths.filter((loc) => !isTargetExcluded(loc, exclusions))
+      : localPaths;
+  if (targets.length === 0) {
+    throw new Error("No files to add to TAR archive");
+  }
+
+  const groups = new Map<string, { parent: string; entries: string[] }>();
+  const groupFor = (parent: string) => {
+    let group = groups.get(parent);
+    if (!group) {
+      group = { parent, entries: [] };
+      groups.set(parent, group);
+    }
+    return group;
+  };
+  for (const loc of targets) {
+    if (token?.isCancellationRequested) throw new CancelledError();
+    const st = fs.statSync(loc);
+    if (isSpecialEntry(st)) {
+      logger.warn({
+        event: "tarWriter.specialSkip",
+        path: loc,
+        source: "createTarFileWithBundled7z",
+      });
+      continue;
+    }
+    const parent = path.dirname(loc);
+    const rootName = path.basename(loc);
+    if (!st.isDirectory()) {
+      groupFor(parent).entries.push(rootName);
+      continue;
+    }
+    const walk = collectTarPaths(loc, exclusions, token);
+    const toRel = (p: string): string => {
+      const rel = path.relative(loc, p).replace(/\\/g, "/");
+      return rel ? `${rootName}/${rel}` : rootName;
+    };
+    const group = groupFor(parent);
+    for (const d of walk.emptyDirs) group.entries.push(toRel(d));
+    for (const f of walk.files) group.entries.push(toRel(f));
+  }
+  const tarGroups = [...groups.values()].filter((g) => g.entries.length > 0);
+  if (tarGroups.length === 0) {
+    throw new Error("No files to add to TAR archive");
+  }
+
+  const listDir = fs.mkdtempSync(path.join(os.tmpdir(), "sat_tarl_"));
+  const totalBytes = progress ? computeTotalBytes(targets, exclusions, token) : 0;
+  let reportedPct = 0;
+  const reportPct = (pct: number): void => {
+    if (!progress) return;
+    const clamped = Math.min(99, Math.max(0, Math.floor(pct)));
+    if (clamped > reportedPct) {
+      progress.report({ message: `${clamped}%`, increment: clamped - reportedPct });
+      reportedPct = clamped;
+    }
+  };
+  let monitor: ReturnType<typeof setInterval> | null = null;
+  try {
+    if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath);
+    // 7z's tar step emits almost no percent lines while writing; monitor the
+    // output file's growth so the pack stage still has a smooth progress bar.
+    if (progress && totalBytes > 0) {
+      monitor = setInterval(() => {
+        try {
+          const bytes = fs.statSync(outputPath).size;
+          reportPct((bytes / totalBytes) * 100);
+        } catch {
+          // output not created yet
+        }
+      }, 25);
+    }
+    for (let i = 0; i < tarGroups.length; i++) {
+      if (token?.isCancellationRequested) throw new CancelledError();
+      const group = tarGroups[i];
+      const listFile = path.join(listDir, `files-${i}.list`);
+      fs.writeFileSync(listFile, group.entries.join("\r\n"));
+      const args = ["a", "-mm=pax", "-ttar", outputPath, "@" + listFile];
+      if (progress) args.splice(1, 0, "-bsp1");
+      const ok = await runBundled7zTar(binary, args, group.parent, token, (pct) => {
+        reportPct(((i + pct / 100) / tarGroups.length) * 100);
+      });
+      if (!ok) {
+        try {
+          fs.unlinkSync(outputPath);
+        } catch {
+          // best effort
+        }
+        return false;
+      }
+    }
+    if (monitor) clearInterval(monitor);
+    monitor = null;
+    if (progress && reportedPct < 100) {
+      progress.report({ message: "100%", increment: 100 - reportedPct });
+    }
+    return true;
+  } catch (err) {
+    try {
+      fs.unlinkSync(outputPath);
+    } catch {
+      // best effort
+    }
+    if (isCancellationError(err)) throw err;
+    logger.warn({ event: "tarWriter.native7z.failed", err });
+    return false;
+  } finally {
+    if (monitor) clearInterval(monitor);
+    try {
+      fs.rmSync(listDir, { recursive: true, force: true });
+    } catch {
+      // best effort
+    }
+  }
 }
 
 export async function createTarFile(

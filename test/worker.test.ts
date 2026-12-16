@@ -55,7 +55,7 @@ function initWorker(config?: Record<string, unknown>): void {
         maxArchiveSize: 10 * 1024 * 1024 * 1024,
         maxExtractTotalSize: 20 * 1024 * 1024 * 1024,
       },
-      zstdBackend: "auto",
+      zstdBackend: "bundled",
       ...config,
     },
   });

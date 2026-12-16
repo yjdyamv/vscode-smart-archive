@@ -126,8 +126,8 @@ describe("full-pipeline compress progress", () => {
     );
 
     expect(fs.existsSync(out)).toBe(true);
-    // auto backend streams the tar with node-tar: pack stage only, no VFS
-    // copy, and never a misleading compress stage.
+    // bundled backend writes the tar with native 7zz: pack stage only, no
+    // VFS copy, and never a misleading compress stage.
     expect(stagePcts(reports, "pack").length).toBeGreaterThan(0);
     expect(stagePcts(reports, "copy").length).toBe(0);
     expect(stagePcts(reports, "compress").length).toBe(0);
@@ -160,7 +160,7 @@ describe("full-pipeline compress progress", () => {
       expect(stagePcts(reports, "compress").length).toBe(0);
       fs.rmSync(td, { recursive: true, force: true });
     } finally {
-      setTarBackend("auto");
+      setTarBackend("bundled");
     }
   });
 

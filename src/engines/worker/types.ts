@@ -21,14 +21,14 @@ export interface EngineConfig {
   limits: { maxArchiveSize?: number; maxExtractTotalSize?: number };
   /** 7-Zip backend: bundled (VSIX 7zz) | wasm */
   sevenZBackend?: "bundled" | "wasm";
-  /** Zstd backend: auto | native (system CLI) | bundled (VSIX 7zz) | wasm */
-  zstdBackend?: "auto" | "native" | "bundled" | "wasm";
-  /** Brotli backend: auto | native (node:zlib) | bundled (VSIX 7zz) | wasm */
-  brotliBackend?: "auto" | "native" | "bundled" | "wasm";
-  /** LZ4 backend: auto | bundled (VSIX 7zz) | wasm */
-  lz4Backend?: "auto" | "bundled" | "wasm";
-  /** Tar (wrapped-format) backend: auto | node-tar | wasm (7zz writes PAX tar) */
-  tarBackend?: "auto" | "node-tar" | "wasm";
+  /** Zstd backend: bundled (VSIX 7zz) | wasm */
+  zstdBackend?: "bundled" | "wasm";
+  /** Brotli backend: bundled (VSIX 7zz) | wasm */
+  brotliBackend?: "bundled" | "wasm";
+  /** LZ4 backend: bundled (VSIX 7zz) | wasm */
+  lz4Backend?: "bundled" | "wasm";
+  /** Tar (wrapped-format) backend: bundled (VSIX 7zz) | wasm (7zz-wasm writes PAX tar) */
+  tarBackend?: "bundled" | "wasm";
   /** Worker RSS memory guard threshold in MiB (0 = disabled) */
   workerMemoryMb?: number;
   /** Default compression level (0-9) for wrapped-format mutations */

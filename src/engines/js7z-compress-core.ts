@@ -34,7 +34,7 @@ import { toBinaryVolumeSize } from "../utils/volume-sizes-core";
 import { zstdCompressFile } from "./zstd-codec";
 import { lz4CompressFile } from "./lz4-codec";
 import { brotliCompressFile } from "./brotli-codec";
-import { createTarFile } from "./tar-writer";
+import { createTarFileWithBundled7z } from "./tar-writer";
 import { logger } from "../utils/logger-core";
 import { validatePassword } from "../utils/security";
 import { prepareExclusions, isTargetExcluded, type ExclusionSet } from "../utils/exclude";
@@ -47,17 +47,17 @@ import {
 } from "../utils/sevenZipMethod";
 
 // ── Tar backend for wrapped formats (tar.gz, tar.zst, …) ──────────────
-// auto/node-tar: node-tar's Pack streams entries from disk (no VFS memory
-// cost). wasm: 7zz writes the tar itself — inputs must be copied into the
-// VFS first (VFS memory ≈ input size), and the archive gets standard PAX
+// bundled: the bundled native 7zz writes the PAX tar from disk (no VFS
+// memory cost), falling back to WASM when the binary is unavailable.
+// wasm: 7zz-wasm writes the tar itself — inputs must be copied into the VFS
+// first (VFS memory ≈ input size), and the archive gets standard PAX
 // headers via -mm=pax (7z defaults to GNU LongLink, which the WASM 7z
 // unpacker ignores). Entry names come out relative because 7zz resolves
-// its inputs against the VFS cwd (FS.chdir), matching the node-tar
-// backend's dirname(targets[0]) base.
-let tarBackend: "auto" | "node-tar" | "wasm" = "auto";
+// its inputs against the VFS cwd (FS.chdir).
+let tarBackend: "bundled" | "wasm" = "bundled";
 
 /** Engine-config seam (worker handler / host bridge). */
-export function setTarBackend(backend: "auto" | "node-tar" | "wasm"): void {
+export function setTarBackend(backend: "bundled" | "wasm"): void {
   tarBackend = backend;
 }
 
@@ -211,11 +211,27 @@ export async function compressWith7z(
         // Single target: skip patterns matching the target's basename to prevent
         // excluding the only item the user selected (e.g. a folder named "node_modules").
         // Multiple targets: keep all patterns — they filter noisy co-selected targets.
-        if (tarBackend === "wasm") {
-          // 7zz-wasm tar backend (explicit setting): copy inputs into the
-          // VFS (mirroring the non-wrapped path), then let 7zz write the
-          // tar. VFS memory ≈ input size — the node-tar backend streams
-          // from disk instead, which is why auto stays on node-tar.
+        let tarWritten = false;
+        if (tarBackend === "bundled") {
+          packProgress?.report({ message: t("compress.creatingTar") });
+          tarWritten = await createTarFileWithBundled7z(
+            tarDiskPath,
+            localPaths,
+            token,
+            effectivePatterns,
+            packProgress,
+          );
+          if (!tarWritten) {
+            logger.warn(
+              { event: "compress.tar.fallback" },
+              "Bundled 7zz tar creation failed; falling back to WASM",
+            );
+          }
+        }
+        if (!tarWritten) {
+          // 7zz-wasm tar backend: copy inputs into the VFS (mirroring the
+          // non-wrapped path), then let 7zz write the tar. VFS memory ≈
+          // input size.
           const copyProgress = progress ? withStage(progress, "copy") : undefined;
           copyProgress?.report({ message: t("compress.readingFiles") });
           js7z.FS.mkdir(INPUT_DIR);
@@ -229,7 +245,7 @@ export async function compressWith7z(
             filteredPaths = localPaths.filter((lp) => !isTargetExcluded(lp, excl));
           }
           // Place each input under its own basename so the tar entries match
-          // the node-tar backend even when targets live in different parent
+          // the bundled backend even when targets live in different parent
           // directories (multi-root workspaces).
           const fsInputs: string[] = [];
           const copyTotal = progress ? sumTreeBytes(filteredPaths, exclusions) : 0;
@@ -270,15 +286,6 @@ export async function compressWith7z(
           const tarBytes = js7z.FS.readFile(tarFsPath, { encoding: "binary" });
           js7z.FS.unlink(tarFsPath);
           fs.writeFileSync(tarDiskPath, Buffer.from(tarBytes));
-        } else {
-          packProgress?.report({ message: t("compress.creatingTar") });
-          await createTarFile(
-            tarDiskPath,
-            options.targets.map((target) => target.fsPath),
-            token,
-            effectivePatterns,
-            packProgress,
-          );
         }
         if (token?.isCancellationRequested) throw new CancelledError();
 
@@ -340,11 +347,11 @@ export async function compressWith7z(
       return;
     }
 
-    // Plain .tar honours the tar backend like the wrapped formats: with the
-    // auto/node-tar backend the WASM engine streams the tar straight to disk
-    // (no VFS copy, no WASM memory cost); only the explicit "wasm" backend
-    // copies inputs into the VFS and lets 7zz write it.
-    if (options.format.label === "tar" && tarBackend !== "wasm") {
+    // Plain .tar honours the tar backend like the wrapped formats: the
+    // bundled native 7zz writes the tar straight to disk (no VFS copy, no
+    // WASM memory cost); only "wasm" (or a native fallback) copies inputs
+    // into the VFS and lets 7zz-wasm write it.
+    if (options.format.label === "tar" && tarBackend === "bundled") {
       const packProgress = progress ? withStage(progress, "pack") : undefined;
       packProgress?.report({ message: t("compress.creatingTar") });
       let tarTargets = options.targets;
@@ -352,15 +359,21 @@ export async function compressWith7z(
         const excl = prepareExclusions(effectivePatterns);
         tarTargets = options.targets.filter((tg) => !isTargetExcluded(tg.fsPath, excl));
       }
-      await createTarFile(
+      const ok = await createTarFileWithBundled7z(
         options.outputPath,
         tarTargets.map((tg) => tg.fsPath),
         token,
         effectivePatterns,
         packProgress,
       );
-      logger.info({ event: "compress.wasm.ok", outputPath: options.outputPath });
-      return;
+      if (ok) {
+        logger.info({ event: "compress.wasm.ok", outputPath: options.outputPath });
+        return;
+      }
+      logger.warn(
+        { event: "compress.tar.fallback" },
+        "Bundled 7zz tar creation failed; falling back to WASM",
+      );
     }
 
     // Non-wrapped formats: copy inputs to VFS for 7z

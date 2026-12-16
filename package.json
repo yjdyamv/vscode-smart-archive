@@ -581,16 +581,12 @@
         },
         "smart-archiver.backend.zstd": {
           "type": "string",
-          "default": "auto",
+          "default": "bundled",
           "enum": [
-            "auto",
-            "native",
             "bundled",
             "wasm"
           ],
           "enumDescriptions": [
-            "%config.backend.zstd.auto%",
-            "%config.backend.zstd.native%",
             "%config.backend.zstd.bundled%",
             "%config.backend.zstd.wasm%"
           ],
@@ -598,16 +594,12 @@
         },
         "smart-archiver.backend.brotli": {
           "type": "string",
-          "default": "auto",
+          "default": "bundled",
           "enum": [
-            "auto",
-            "native",
             "bundled",
             "wasm"
           ],
           "enumDescriptions": [
-            "%config.backend.brotli.auto%",
-            "%config.backend.brotli.native%",
             "%config.backend.brotli.bundled%",
             "%config.backend.brotli.wasm%"
           ],
@@ -615,14 +607,12 @@
         },
         "smart-archiver.backend.lz4": {
           "type": "string",
-          "default": "auto",
+          "default": "bundled",
           "enum": [
-            "auto",
             "bundled",
             "wasm"
           ],
           "enumDescriptions": [
-            "%config.backend.lz4.auto%",
             "%config.backend.lz4.bundled%",
             "%config.backend.lz4.wasm%"
           ],
@@ -630,15 +620,13 @@
         },
         "smart-archiver.backend.wasmTar": {
           "type": "string",
-          "default": "auto",
+          "default": "bundled",
           "enum": [
-            "auto",
-            "node-tar",
+            "bundled",
             "wasm"
           ],
           "enumDescriptions": [
-            "%config.backend.wasmTar.auto%",
-            "%config.backend.wasmTar.node-tar%",
+            "%config.backend.wasmTar.bundled%",
             "%config.backend.wasmTar.wasm%"
           ],
           "description": "%config.backend.wasmTar.description%"

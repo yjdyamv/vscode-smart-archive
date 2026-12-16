@@ -422,11 +422,11 @@ describe("tar backend selection (smart-archiver.backend.tar)", () => {
       // unpacker — that is why -mm=pax is mandatory here).
       expect(result["src/" + longName]).toBe("long name content");
     } finally {
-      setTarBackend("auto");
+      setTarBackend("bundled");
     }
   });
 
-  it("node-tar backend (auto default) keeps the same layout", async () => {
+  it("bundled default backend keeps the same layout", async () => {
     const work = tmpDir("sat_tarb2_");
     const srcDir = path.join(work, "src");
     fs.mkdirSync(path.join(srcDir, "sub"), { recursive: true });
@@ -477,7 +477,7 @@ describe("tar backend selection (smart-archiver.backend.tar)", () => {
         const agentFiles = Object.keys(result).filter((k) => k.startsWith("proj/.agent"));
         expect(agentFiles).toHaveLength(0);
       } finally {
-        setTarBackend("auto");
+        setTarBackend("bundled");
       }
     },
   );
@@ -512,7 +512,7 @@ describe("tar backend selection (smart-archiver.backend.tar)", () => {
       const keys = Object.keys(result);
       expect(keys.filter((k) => k.includes("node_modules"))).toHaveLength(0);
     } finally {
-      setTarBackend("auto");
+      setTarBackend("bundled");
     }
   });
 
