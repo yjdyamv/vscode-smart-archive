@@ -4,7 +4,7 @@
  * Host-side entry point for compression. Keeps the original
  * compressWith7z signature; the heavy WASM pipeline now runs in a
  * worker_threads worker (js7z-compress-core + engines/worker).
- * The system-7z fast path (child process) is unchanged.
+ * The bundled native-7z fast path (child process) is unchanged.
  *
  * @module engines/js7z-compress
  */
@@ -52,18 +52,12 @@ export async function compressWith7z(
       await compressWithSystem7z(options, progress, token, excludePatterns);
     } catch (err) {
       if (isCancellationError(err)) throw new vscode.CancellationError();
-      // Auto mode promises best-effort: a runtime failure of the chosen
-      // binary (corrupt binary, missing shared lib, permission issue) must
-      // not surface to the user as a hard error when the WASM worker can
-      // still do the job. Explicit native/bundled settings keep their
-      // chosen binary and surface the failure instead.
-      const setting = vscode.workspace
-        .getConfiguration("smart-archiver")
-        .get<string>("backend.7z", "auto");
-      if (setting !== "auto") throw err;
+      // A runtime failure of the bundled binary (corrupt binary, missing
+      // shared lib, permission issue) must not surface to the user as a hard
+      // error when the WASM worker can still do the job.
       logger.warn(
         { event: "compress.system7z.fallback", err },
-        "System 7-Zip compression failed; retrying with the WASM worker",
+        "Bundled 7-Zip compression failed; retrying with the WASM worker",
       );
       await runArchiveOp(
         "compress",

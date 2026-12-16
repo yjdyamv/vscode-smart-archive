@@ -1197,25 +1197,17 @@ const messages: Record<string, Record<Locale, string>> = {
 
   // ---- Security dialogs ----
   "security.oversizeWarning": {
-    en: "{0} is a {1} archive, exceeding the archive-size limit of {2} (smart-archiver.limits.maxArchiveSize).\n\nThe system 7-Zip engine can still extract it without loading the whole archive into memory. Increase smart-archiver.limits.maxArchiveSize to suppress this warning.",
+    en: "{0} is a {1} archive, exceeding the archive-size limit of {2} (smart-archiver.limits.maxArchiveSize).\n\nThe bundled 7-Zip engine can still extract it without loading the whole archive into memory. Increase smart-archiver.limits.maxArchiveSize to suppress this warning.",
     "zh-cn":
-      "{0} 是一个大小为 {1} 的压缩包，超过压缩包限制 {2}（smart-archiver.limits.maxArchiveSize）。\n\n系统 7-Zip 引擎可以不把整个压缩包读入内存继续解压。调大 smart-archiver.limits.maxArchiveSize 可关闭此提示。",
+      "{0} 是一个大小为 {1} 的压缩包，超过压缩包限制 {2}（smart-archiver.limits.maxArchiveSize）。\n\n内置 7-Zip 引擎可以不把整个压缩包读入内存继续解压。调大 smart-archiver.limits.maxArchiveSize 可关闭此提示。",
     "zh-tw":
-      "{0} 是一個大小為 {1} 的壓縮檔，超過壓縮檔限制 {2}（smart-archiver.limits.maxArchiveSize）。\n\n系統 7-Zip 引擎可以不把整個壓縮檔讀入記憶體繼續解壓。調大 smart-archiver.limits.maxArchiveSize 可關閉此提示。",
+      "{0} 是一個大小為 {1} 的壓縮檔，超過壓縮檔限制 {2}（smart-archiver.limits.maxArchiveSize）。\n\n內建 7-Zip 引擎可以不把整個壓縮檔讀入記憶體繼續解壓。調大 smart-archiver.limits.maxArchiveSize 可關閉此提示。",
   },
 
-  // ---- System 7-Zip ----
-  "system7z.notInstalled": {
-    en: 'System 7-Zip is not installed. Set smart-archiver.backend.7z to "auto" or "wasm" to use the bundled engine.',
-    "zh-cn":
-      '未安装系统 7-Zip。请将 smart-archiver.backend.7z 设为 "auto" 或 "wasm" 以使用内置引擎。',
-    "zh-tw":
-      '未安裝系統 7-Zip。請將 smart-archiver.backend.7z 設為 "auto" 或 "wasm" 以使用內建引擎。',
-  },
   "security.symlinkEntry": {
-    en: "Archive contains symbolic-link entries; refusing to extract with system 7-Zip to prevent path-traversal writes outside the output directory.",
-    "zh-cn": "归档包含符号链接条目；为防止路径遍历写入到输出目录之外，已拒绝使用系统 7-Zip 解压。",
-    "zh-tw": "封存包含符號連結項目；為防止路徑遍歷寫入到輸出目錄之外，已拒絕使用系統 7-Zip 解壓。",
+    en: "Archive contains symbolic-link entries; refusing to extract with 7-Zip to prevent path-traversal writes outside the output directory.",
+    "zh-cn": "归档包含符号链接条目；为防止路径遍历写入到输出目录之外，已拒绝使用 7-Zip 解压。",
+    "zh-tw": "封存包含符號連結項目；為防止路徑遍歷寫入到輸出目錄之外，已拒絕使用 7-Zip 解壓。",
   },
   "security.symlinkInOutput": {
     en: 'Symlink entry blocked in extraction output: "{0}"',

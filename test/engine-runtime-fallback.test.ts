@@ -1,11 +1,9 @@
 /**
  * Engine runtime-fallback tests — Smart Archiver
  *
- * Verifies the "auto" backend promise: when the selected system-7z binary
+ * Verifies the bundled-backend promise: when the bundled native 7zz binary
  * exists and passes detection but FAILS at runtime, the compress/decompress
  * dispatchers retry with the WASM worker instead of surfacing a hard error.
- * Explicit native/bundled settings keep their chosen binary and propagate
- * the failure.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -72,12 +70,12 @@ afterEach(() => {
 });
 
 describe("compress runtime fallback", () => {
-  it("auto backend retries with the WASM worker when system 7z fails at runtime", async () => {
+  it("bundled backend retries with the WASM worker when bundled 7zz fails at runtime", async () => {
     compressWithSystem7zMock.mockRejectedValue(new Error("boom"));
     (vscode as never as { __setConfig: (s: string, k: string, v: unknown) => void }).__setConfig(
       "smart-archiver",
       "backend.7z",
-      "auto",
+      "bundled",
     );
 
     await compressWith7z(compressOptions);
@@ -91,36 +89,12 @@ describe("compress runtime fallback", () => {
     );
   });
 
-  it("explicit native backend propagates the runtime failure without falling back", async () => {
-    compressWithSystem7zMock.mockRejectedValue(new Error("boom"));
-    (vscode as never as { __setConfig: (s: string, k: string, v: unknown) => void }).__setConfig(
-      "smart-archiver",
-      "backend.7z",
-      "native",
-    );
-
-    await expect(compressWith7z(compressOptions)).rejects.toThrow("boom");
-    expect(runArchiveOpMock).not.toHaveBeenCalled();
-  });
-
-  it("explicit bundled backend propagates the runtime failure without falling back", async () => {
-    compressWithSystem7zMock.mockRejectedValue(new Error("boom"));
-    (vscode as never as { __setConfig: (s: string, k: string, v: unknown) => void }).__setConfig(
-      "smart-archiver",
-      "backend.7z",
-      "bundled",
-    );
-
-    await expect(compressWith7z(compressOptions)).rejects.toThrow("boom");
-    expect(runArchiveOpMock).not.toHaveBeenCalled();
-  });
-
   it("cancellation errors are preserved and never trigger a fallback", async () => {
     compressWithSystem7zMock.mockRejectedValue(new CancelledError());
     (vscode as never as { __setConfig: (s: string, k: string, v: unknown) => void }).__setConfig(
       "smart-archiver",
       "backend.7z",
-      "auto",
+      "bundled",
     );
 
     await expect(compressWith7z(compressOptions)).rejects.toBeInstanceOf(vscode.CancellationError);
@@ -135,12 +109,12 @@ describe("compress runtime fallback", () => {
 });
 
 describe("decompress runtime fallback", () => {
-  it("auto backend retries with the WASM worker when system 7z fails at runtime", async () => {
+  it("bundled backend retries with the WASM worker when bundled 7zz fails at runtime", async () => {
     decompressWithSystem7zMock.mockRejectedValue(new Error("boom"));
     (vscode as never as { __setConfig: (s: string, k: string, v: unknown) => void }).__setConfig(
       "smart-archiver",
       "backend.7z",
-      "auto",
+      "bundled",
     );
 
     await decompressWith7z(decompressOptions);
@@ -154,13 +128,13 @@ describe("decompress runtime fallback", () => {
     );
   });
 
-  it("auto backend retries when inner-tar unwrap fails after a successful extract", async () => {
+  it("bundled backend retries when inner-tar unwrap fails after a successful extract", async () => {
     decompressWithSystem7zMock.mockResolvedValue(undefined);
     unwrapInnerTarsWithSystem7zMock.mockRejectedValue(new Error("unwrap boom"));
     (vscode as never as { __setConfig: (s: string, k: string, v: unknown) => void }).__setConfig(
       "smart-archiver",
       "backend.7z",
-      "auto",
+      "bundled",
     );
 
     await decompressWith7z(decompressOptions);
@@ -173,31 +147,19 @@ describe("decompress runtime fallback", () => {
       undefined,
     );
   });
-
-  it("explicit native backend propagates the runtime failure without falling back", async () => {
-    decompressWithSystem7zMock.mockRejectedValue(new Error("boom"));
-    (vscode as never as { __setConfig: (s: string, k: string, v: unknown) => void }).__setConfig(
-      "smart-archiver",
-      "backend.7z",
-      "native",
-    );
-
-    await expect(decompressWith7z(decompressOptions)).rejects.toThrow("boom");
-    expect(runArchiveOpMock).not.toHaveBeenCalled();
-  });
 });
 
 describe("encryption detection runtime fallback", () => {
-  // A system probe that cannot run (no format-capable binary resolved) must
+  // A native probe that cannot run (no format-capable binary resolved) must
   // not surface as an error: the viewer turns a throw here into a password
   // prompt for an archive that is not encrypted at all.
-  it("answers via the WASM probe when the system probe cannot run", async () => {
+  it("answers via the WASM probe when the bundled native probe cannot run", async () => {
     (vscode as never as { __setConfig: (s: string, k: string, v: unknown) => void }).__setConfig(
       "smart-archiver",
       "backend.7z",
-      "auto",
+      "bundled",
     );
-    isEncryptedSystem7zMock.mockRejectedValue(new Error("System 7-Zip not available"));
+    isEncryptedSystem7zMock.mockRejectedValue(new Error("Bundled 7-Zip not available"));
     runArchiveOpMock.mockResolvedValue(false);
 
     await expect(isEncrypted("/in/a.rar")).resolves.toBe(false);
@@ -205,7 +167,7 @@ describe("encryption detection runtime fallback", () => {
     expect(runArchiveOpMock).toHaveBeenCalledWith("isEncrypted", { inputPath: "/in/a.rar" });
   });
 
-  it("keeps the system answer and never touches the worker when the probe runs", async () => {
+  it("keeps the native answer and never touches the worker when the probe runs", async () => {
     isEncryptedSystem7zMock.mockResolvedValue(true);
     await expect(isEncrypted("/in/a.rar")).resolves.toBe(true);
     expect(runArchiveOpMock).not.toHaveBeenCalled();

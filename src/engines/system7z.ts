@@ -1,16 +1,19 @@
 /**
- * System 7-Zip engine — Smart Archiver VSCode Extension
+ * Native 7-Zip engine — Smart Archiver VSCode Extension
  *
- * Detects a local 7-Zip installation and uses it for
- * compress/decompress/list operations with better performance
- * than the bundled 7zz WASM engine.
+ * Runs the bundled full-format 7zz binary (7-Zip ZS from
+ * `7zip-zstd-native`) as a child process for compress/decompress/list
+ * operations with better performance than the bundled 7zz WASM engine.
+ * No system-installed 7-Zip is probed or used: the bundled binary is fixed
+ * per extension build, so its version, codecs and behaviour are predictable.
  *
- * Falls back to the bundled 7zz WASM engine when no system 7-Zip is found.
+ * Falls back to the bundled 7zz WASM engine when the backend is set to
+ * "wasm" or the bundled binary cannot run on this platform.
  *
  * Cross-platform notes:
  *   - Windows: code page may be CP936/CP932/CP65001 etc. stderr is decoded
- *     accordingly; system 7z lists without -sccUTF-8 so output matches the
- *     detected code page and fixArchiveEncoding handles legacy CJK filenames
+ *     accordingly; 7z lists without -sccUTF-8 so output matches the detected
+ *     code page and fixArchiveEncoding handles legacy CJK filenames
  *   - Linux/macOS: UTF-8 by default, no special handling needed
  *   - 7z exit codes: 0=ok, 1=warning (non-fatal, e.g. permissions),
  *     2=fatal, 7=bad args, 8=OOM, 255=user interrupt
@@ -57,22 +60,23 @@ import { checkTotalSize } from "../utils/security";
 import { collectTarPaths } from "./tar-writer";
 import { isRarExt } from "../utils/rar";
 import { ensureDirSync } from "../utils/fs";
-import { bundled7zPath, testBinary, resetBundledMacPrep } from "./bundled7z";
+import { bundled7zPath, resetBundledMacPrep } from "./bundled7z";
 
 // ── Detection (cached) ───────────────────────────────────────────────
 
 let _cachedPath: string | null | undefined;
 
 /**
- * Detect a system-installed 7-Zip binary.
- * Searches known paths first, then PATH. Result is cached.
+ * Resolve the bundled native 7-Zip binary. Result is cached; returns null
+ * when the backend is forced to WASM or the bundled binary cannot run on
+ * this platform.
  */
 export function detectSystem7z(): string | null {
   if (_cachedPath !== undefined) return _cachedPath;
 
   const setting = vscode.workspace
     .getConfiguration("smart-archiver")
-    .get<string>("backend.7z", "auto");
+    .get<string>("backend.7z", "bundled");
 
   // "wasm": disable the native engine entirely (→ WASM).
   if (setting === "wasm") {
@@ -81,130 +85,14 @@ export function detectSystem7z(): string | null {
     return null;
   }
 
-  const bundled = bundled7zPath();
-
-  // "bundled": skip system detection and force the VSIX-bundled 7zz
-  // (→ null / WASM when it is missing or cannot run on this platform).
-  if (setting === "bundled") {
-    _cachedPath = bundled;
-    logger.info({
-      event: _cachedPath ? "system7z.detected" : "system7z.notFound",
-      path: _cachedPath ?? undefined,
-      method: "bundled-forced",
-      platform: process.platform,
-    });
-    return _cachedPath;
-  }
-
-  const system = findSystem7z();
-
-  // "native": force the system install (warn when it is missing).
-  if (setting === "native") {
-    if (!system) {
-      vscode.window.showWarningMessage(t("system7z.notInstalled"));
-    }
-    _cachedPath = system;
-    return system;
-  }
-
-  // "auto": the bundled 7-Zip ZS is the reference. When no bundle is staged
-  // (WASM-only package, a bundle that cannot run here, a platform with no
-  // prebuild), the WASM engine is the fallback of record — so a system
-  // install earns the fast path only by carrying everything the WASM engine
-  // carries. A stock 7-Zip lacks FLZMA2/ZSTD/BROTLI/LZ4/Lizard (those
-  // archives would break), while a system 7-Zip ZS is a drop-in replacement
-  // and far faster than WASM on large archives.
-  if (!bundled) {
-    if (system && isForkCapable(system)) {
-      _cachedPath = system;
-      logger.info({
-        event: "system7z.detected",
-        path: system,
-        method: "system-fork",
-        platform: process.platform,
-      });
-      return system;
-    }
-    _cachedPath = null;
-    logger.info({
-      event: "system7z.notFound",
-      reason: "no-bundled",
-      platform: process.platform,
-    });
-    return null;
-  }
-  if (!system || !isAtLeastAsCapable(system, bundled)) {
-    _cachedPath = bundled;
-    logger.info({
-      event: "system7z.detected",
-      path: bundled,
-      method: "bundled",
-      reason: system ? "system-inferior" : "no-system",
-      platform: process.platform,
-    });
-    return bundled;
-  }
-
-  _cachedPath = system;
+  _cachedPath = bundled7zPath();
   logger.info({
-    event: "system7z.detected",
-    path: system,
-    method: "system",
+    event: _cachedPath ? "system7z.detected" : "system7z.notFound",
+    path: _cachedPath ?? undefined,
+    method: "bundled",
     platform: process.platform,
   });
-  return system;
-}
-
-/**
- * Known install locations of a system 7-Zip for this platform — data only,
- * exported so the list is testable without touching the filesystem. The
- * bundled 7-Zip ZS is preferred elsewhere (see `detectSystem7z`); a WASM-only
- * install has no bundle, so a locally installed 7-Zip is the only way to
- * reach the fast child-process path at all.
- */
-export function system7zKnownPaths(): string[] {
-  if (process.platform === "win32") {
-    const paths = [
-      "C:\\Program Files\\7-Zip\\7z.exe",
-      "C:\\Program Files (x86)\\7-Zip\\7z.exe",
-      // 7-Zip ZS — the fork this project bundles and recommends. Its
-      // installer uses its own directory name, so a stock-path-only search
-      // never finds it.
-      "C:\\Program Files\\7-Zip-Zstandard\\7z.exe",
-      "C:\\Program Files (x86)\\7-Zip-Zstandard\\7z.exe",
-    ];
-    const localAppData = process.env.LOCALAPPDATA;
-    if (localAppData) {
-      paths.push(path.join(localAppData, "Programs", "7-Zip", "7z.exe"));
-    }
-    return paths;
-  }
-  if (process.platform === "darwin") {
-    return [
-      "/usr/local/bin/7z",
-      "/usr/local/bin/7zz",
-      "/opt/homebrew/bin/7z",
-      "/opt/homebrew/bin/7zz",
-    ];
-  }
-  return ["/usr/bin/7z", "/usr/local/bin/7z", "/usr/bin/7zz", "/usr/local/bin/7zz"];
-}
-
-/** Find a system-installed 7-Zip binary: known paths first, then PATH. */
-function findSystem7z(): string | null {
-  const candidates = system7zKnownPaths();
-
-  for (const c of candidates) {
-    if (fs.existsSync(c) && testBinary(c)) return c;
-  }
-
-  const names =
-    process.platform === "win32" ? ["7z.exe", "7za.exe", "7zz.exe"] : ["7z", "7za", "7zz"];
-  for (const name of names) {
-    const found = resolveFromPath(name);
-    if (found && testBinary(found)) return found;
-  }
-  return null;
+  return _cachedPath;
 }
 
 interface SevenZipCapabilities {
@@ -341,37 +229,6 @@ export function system7zCanDecompress(inputPath: string): boolean {
   return true;
 }
 
-/** Codecs the bundled 7-Zip ZS fork carries beyond stock 7-Zip. */
-const FORK_CODECS = ["FLZMA2", "ZSTD", "BROTLI", "LZ4", "LIZARD"];
-
-/**
- * True when `candidate` exposes at least the codecs of `reference`. Version
- * is deliberately not compared: any accepted binary is a modern 7-Zip, and
- * the bundled fork's extra codecs below are exactly the set stock 7-Zip
- * lacks — a system 7z that misses one of them falls back to the bundle.
- */
-function isAtLeastAsCapable(candidate: string, reference: string): boolean {
-  const a = probe7z(candidate);
-  const b = probe7z(reference);
-  if (!a || !b) return false;
-  // The bundled fork's extra codecs are the ones stock 7-Zip lacks.
-  for (const codec of FORK_CODECS) {
-    if (hasCodec(b, codec) && !hasCodec(a, codec)) return false;
-  }
-  return true;
-}
-
-/**
- * True when a binary carries every codec the bundled/WASM fork provides —
- * i.e. it is a 7-Zip ZS build and can stand in for the WASM engine without
- * any format regressing.
- */
-function isForkCapable(binary: string): boolean {
-  const caps = probe7z(binary);
-  if (!caps) return false;
-  return FORK_CODECS.every((codec) => hasCodec(caps, codec));
-}
-
 /** Pick the best supported method for a binary via the fallback chain. */
 function resolveMethodForBinary(binaryPath: string, wanted: SevenZipMethod): SevenZipMethod {
   const caps = probe7z(binaryPath);
@@ -387,44 +244,32 @@ const LZ4_EXTS = new Set([".tar.lz4", ".tlz4"]);
 const BROTLI_EXTS = new Set([".tar.br", ".tbr"]);
 
 /**
- * Check whether system 7-Zip is usable for a given archive format.
+ * Check whether the bundled native 7-Zip is usable for a given archive format.
  * tar.zst / tar.lz4 creation is impossible (7z only unpacks these),
  * tar.br / tar.lz4 are handled by the codec engine
- * (native first, WASM fallback), so system 7z is bypassed for them.
+ * (native first, WASM fallback), so native 7z is bypassed for them.
  * tar.zst decompression requires v24+.
- * everything else uses system 7z when available (wrapped formats use
- * outer type: gzip/bzip2/xz).
+ * everything else uses native 7z when the bundled binary is available
+ * (wrapped formats use outer type: gzip/bzip2/xz).
  */
 export function hasSystem7zForFormat(extOrLabel: string, isDecompress = false): boolean {
   const config = vscode.workspace.getConfiguration("smart-archiver");
-  const setting = config.get<string>("backend.7z", "auto");
+  const setting = config.get<string>("backend.7z", "bundled");
   if (setting === "wasm") {
     logger.debug({ event: "system7z.disabledBySetting" });
     return false;
   }
 
-  // RAR requires a full-format 7-Zip — some distro builds strip RAR support
-  // and would fail every RAR operation (list/extract/rebuild). Resolve a
-  // RAR-capable binary explicitly instead of using the generic detection.
+  // Resolve a RAR-capable binary explicitly: the bundled 7zz carries full
+  // format support, but probe it so a stripped/partial bundle degrades to
+  // WASM instead of failing every RAR operation.
   const extKey = extOrLabel.startsWith(".") ? extOrLabel : `.${extOrLabel}`;
   if (isRarExt(extKey)) {
-    const rarSz = system7zForExt(extKey);
-    if (!rarSz) {
-      if (setting === "native") {
-        vscode.window.showWarningMessage(t("system7z.notInstalled"));
-      }
-      return false;
-    }
-    return true;
+    return system7zForExt(extKey) !== null;
   }
 
   const sz = detectSystem7z();
-  if (!sz) {
-    if (setting === "native") {
-      vscode.window.showWarningMessage(t("system7z.notInstalled"));
-    }
-    return false;
-  }
+  if (!sz) return false;
 
   const isZstd =
     ZSTD_EXTS.has(extOrLabel.toLowerCase()) || ZSTD_EXTS.has("." + extOrLabel.toLowerCase());
@@ -434,8 +279,7 @@ export function hasSystem7zForFormat(extOrLabel: string, isDecompress = false): 
     BROTLI_EXTS.has(extOrLabel.toLowerCase()) || BROTLI_EXTS.has("." + extOrLabel.toLowerCase());
 
   // Brotli and LZ4 are handled by the codec engine (native first, WASM
-  // fallback), bypassing system 7z — system 7z cannot decompress these
-  // formats at all.
+  // fallback), bypassing 7z — 7z cannot decompress these formats at all.
   if (isBrotli || isLz4) {
     logger.info({
       event: "system7z.skipCodec",
@@ -445,50 +289,13 @@ export function hasSystem7zForFormat(extOrLabel: string, isDecompress = false): 
     return false;
   }
 
-  // System 7z cannot create zstd archives at all (only decompress)
+  // 7z cannot create zstd archives at all (only decompress)
   if (isZstd && !isDecompress) {
     logger.info({ event: "system7z.skipCreate", ext: extOrLabel });
     return false;
   }
 
   return true;
-}
-
-function resolveFromPath(name: string): string | null {
-  const whichCmd = process.platform === "win32" ? "where" : "which";
-  try {
-    const result = spawnSync(whichCmd, [name], {
-      stdio: "pipe",
-      timeout: BINARY_DETECT_TIMEOUT,
-      windowsHide: true,
-    });
-    if (result.status === 0 && result.stdout.length > 0) {
-      const found = result.stdout.toString().trim().split("\n")[0].trim();
-      if (fs.existsSync(found) && testBinary(found)) return found;
-    }
-  } catch (err) {
-    logger.warn(
-      {
-        event: "system7z.resolveFromPath.failed",
-        cmd: whichCmd,
-        name,
-        platform: process.platform,
-        err,
-      },
-      `${whichCmd} command failed, falling back to manual PATH search`,
-    );
-    if (process.platform === "win32") {
-      const pathExt = (process.env.PATHEXT || ".EXE;.CMD;.BAT").split(";");
-      const pathDirs = (process.env.PATH || "").split(";");
-      for (const dir of pathDirs) {
-        for (const ext of pathExt) {
-          const full = path.join(dir, name) + (name.includes(".") ? "" : ext.toLowerCase());
-          if (fs.existsSync(full) && testBinary(full)) return full;
-        }
-      }
-    }
-  }
-  return null;
 }
 
 // ── Windows code page detection ──────────────────────────────────────
@@ -625,17 +432,14 @@ export function hasRarSupport(binary: string): boolean {
 
 /**
  * Resolve the 7-Zip binary for a given archive extension. RAR archives are
- * always handled by a RAR-capable build: the bundled full-format 7zz when
- * available, otherwise a system 7-Zip only if it proves RAR support via
- * `7z i` (some distro builds ship without RAR at all).
+ * always handled by the bundled full-format 7zz, after probing that it
+ * actually carries RAR support.
  */
 export function system7zForExt(extOrLabel: string): string | null {
   const key = extOrLabel.startsWith(".") ? extOrLabel : `.${extOrLabel}`;
   if (isRarExt(key)) {
     const bundled = bundled7zPath();
     if (bundled && hasRarSupport(bundled)) return bundled;
-    const sys = detectSystem7z();
-    if (sys && hasRarSupport(sys)) return sys;
     return null;
   }
   return getSystem7zOrNull();
@@ -648,7 +452,7 @@ export async function compressWithSystem7z(
   excludePatterns?: string[],
 ): Promise<void> {
   const sz = getSystem7zOrNull();
-  if (!sz) throw new Error("System 7-Zip not available");
+  if (!sz) throw new Error("Bundled 7-Zip not available");
 
   // Never touch the destination (including deleting an existing archive for
   // overwrite) when the operation was cancelled before it even started.
@@ -930,7 +734,7 @@ export async function compressWithSystem7z(
     });
     await run7z(sz, args, packProgress, token, undefined, options.password, monitorOutput);
   } catch (err) {
-    logger.error({ event: "system7z.compress.failed", err }, "System 7z compression failed");
+    logger.error({ event: "system7z.compress.failed", err }, "Bundled 7-Zip compression failed");
     throw err;
   }
 }
@@ -1052,7 +856,7 @@ function verifyStagingDir(stagingDir: string): void {
 }
 
 /**
- * Pre-extraction guard for the system-7z engine (a single `7z l -slt` pass):
+ * Pre-extraction guard for the native-7z engine (a single `7z l -slt` pass):
  *   H1 — refuse archives containing symlink entries (path-traversal write-through
  *        happens DURING extraction, so it must be blocked before extracting).
  *   H2 — sum the reported uncompressed sizes and enforce the total-size limit;
@@ -1111,7 +915,7 @@ export async function decompressWithSystem7z(
 ): Promise<void> {
   const prog = progress ?? { report: () => {} };
   const sz = system7zForExt(getFullExt(options.inputPath));
-  if (!sz) throw new Error("System 7-Zip not available");
+  if (!sz) throw new Error("Bundled 7-Zip not available");
 
   // allowOversize = the host already asked and the user confirmed this
   // extraction (promptOversizeFile), so the extracted-total cap is waived too.
@@ -1155,7 +959,10 @@ export async function decompressWithSystem7z(
     moveMerge(stagingDir, options.outputDir);
     logger.info({ event: "system7z.decompress.ok", output: options.outputDir });
   } catch (err) {
-    logger.error({ event: "system7z.decompress.failed", err }, "System 7z decompression failed");
+    logger.error(
+      { event: "system7z.decompress.failed", err },
+      "Bundled 7-Zip decompression failed",
+    );
     if (fs.existsSync(stagingDir)) {
       try {
         fs.rmSync(stagingDir, { recursive: true, force: true });
@@ -1170,7 +977,7 @@ export async function decompressWithSystem7z(
 }
 
 /**
- * System 7-Zip selective extraction (webview "Extract Selected" / copy-paste).
+ * Bundled 7-Zip selective extraction (webview "Extract Selected" / copy-paste).
  * Streams from disk, so large archives (notably RAR) do not need to be loaded
  * into WASM memory. Non-wrapped formats only; wrapped formats keep the WASM path.
  */
@@ -1185,7 +992,7 @@ export async function extractSelectedWithSystem7z(
   token?: TokenLike,
 ): Promise<void> {
   const sz = system7zForExt(getFullExt(archivePath));
-  if (!sz) throw new Error("System 7-Zip not available");
+  if (!sz) throw new Error("Bundled 7-Zip not available");
 
   // Symlink entries are refused before extraction (path-traversal write-through
   // happens DURING extraction). Total-size enforcement is skipped here because
@@ -1231,7 +1038,7 @@ export async function extractSelectedWithSystem7z(
   } catch (err) {
     logger.error(
       { event: "system7z.selective.failed", err },
-      "System 7z selective extraction failed",
+      "Bundled 7-Zip selective extraction failed",
     );
     if (fs.existsSync(stagingDir)) {
       try {
@@ -1258,7 +1065,7 @@ export async function unwrapInnerTarsWithSystem7z(
   allowOversize = false,
 ): Promise<void> {
   const sz = system7zForExt(".tar");
-  if (!sz) throw new Error("System 7-Zip not available");
+  if (!sz) throw new Error("Bundled 7-Zip not available");
 
   let entries = fs.readdirSync(outputDir).filter((e) => e !== "." && e !== "..");
   if (entries.length === 0) return;
@@ -1324,7 +1131,7 @@ export async function listWithSystem7z(
   password = "",
 ): Promise<{ path: string; size: number; type: string }[]> {
   const sz = system7zForExt(getFullExt(filePath));
-  if (!sz) throw new Error("System 7-Zip not available");
+  if (!sz) throw new Error("Bundled 7-Zip not available");
 
   const archiveName = getBaseName(filePath);
   const args: string[] = ["l", "-slt"];
@@ -1350,7 +1157,7 @@ export async function listWithSystem7z(
 
 export async function isEncryptedSystem7z(filePath: string): Promise<boolean> {
   const sz = system7zForExt(getFullExt(filePath));
-  if (!sz) throw new Error("System 7-Zip not available");
+  if (!sz) throw new Error("Bundled 7-Zip not available");
 
   // Strategy: `7z l -slt -p` with empty password piped via stdin.
   // Non-header-encrypted archives list normally and show "Encrypted = +".
@@ -1401,7 +1208,7 @@ export async function isEncryptedSystem7z(filePath: string): Promise<boolean> {
 }
 
 /**
- * Integrity-test an archive with the system 7-Zip binary. Streams from disk
+ * Integrity-test an archive with the bundled 7-Zip binary. Streams from disk
  * and never loads the whole archive into WASM memory.
  */
 export async function testArchiveWithSystem7z(
@@ -1409,7 +1216,7 @@ export async function testArchiveWithSystem7z(
   password?: string,
 ): Promise<string> {
   const sz = system7zForExt(getFullExt(archivePath));
-  if (!sz) throw new Error("System 7-Zip not available");
+  if (!sz) throw new Error("Bundled 7-Zip not available");
 
   logger.info({
     event: "system7z.test.start",
@@ -1857,9 +1664,7 @@ function run7z(
         },
         "Failed to spawn 7z process",
       );
-      reject(
-        new Error(`System 7-Zip failed to start (${err.message}). Ensure 7-Zip is installed.`),
-      );
+      reject(new Error(`Bundled 7-Zip failed to start (${err.message}).`));
     });
 
     proc.on("close", (code, signal) => {
@@ -1985,7 +1790,7 @@ export async function addToArchiveSystem7z(
   password?: string,
 ): Promise<void> {
   const sz = system7zForExt(getFullExt(archivePath));
-  if (!sz) throw new Error("System 7-Zip not available");
+  if (!sz) throw new Error("Bundled 7-Zip not available");
 
   const normDir = targetDir.replace(/\\/g, "/").replace(/^\/+/, "");
 
@@ -2097,7 +1902,7 @@ export async function deleteFromArchiveSystem7z(
   token?: TokenLike,
 ): Promise<void> {
   const sz = system7zForExt(getFullExt(archivePath));
-  if (!sz) throw new Error("System 7-Zip not available");
+  if (!sz) throw new Error("Bundled 7-Zip not available");
 
   const dArgs = ["d", archivePath, "-y"];
   dArgs.push(...selectedPaths.map((p) => sanitizeCliPath(p.replace(/\\/g, "/"))));
@@ -2137,7 +1942,7 @@ export async function renameInArchiveSystem7z(
   password?: string,
 ): Promise<void> {
   const sz = system7zForExt(getFullExt(archivePath));
-  if (!sz) throw new Error("System 7-Zip not available");
+  if (!sz) throw new Error("Bundled 7-Zip not available");
 
   const rnArgs = ["rn", archivePath, sanitizeCliPath(oldPath), sanitizeCliPath(newPath)];
 

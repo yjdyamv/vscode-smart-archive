@@ -45,7 +45,7 @@ export const DEFAULT_ENGINE_CONFIG: Required<EngineConfig> = {
     maxArchiveSize: DEFAULT_MAX_ARCHIVE_SIZE,
     maxExtractTotalSize: DEFAULT_MAX_EXTRACT_TOTAL_SIZE,
   },
-  sevenZBackend: "auto",
+  sevenZBackend: "bundled",
   zstdBackend: "auto",
   brotliBackend: "auto",
   lz4Backend: "auto",

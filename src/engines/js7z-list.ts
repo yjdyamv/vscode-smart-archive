@@ -3,7 +3,7 @@
  *
  * Host-side entry point for archive listing / encryption detection.
  * Keeps the original isEncrypted signature; the WASM work runs in the
- * worker thread (js7z-list-core). The system-7z fast path (child
+ * worker thread (js7z-list-core). The bundled native-7z fast path (child
  * process) stays on the host.
  *
  * @module engines/js7z-list
@@ -28,7 +28,7 @@ export async function isEncrypted(filePath: string): Promise<boolean> {
       // fall through to the WASM probe, which answers honestly.
       logger.warn(
         { event: "isEncrypted.system7z.failed", err, filePath },
-        "System 7z encryption probe unavailable, falling back to WASM",
+        "Bundled 7-Zip encryption probe unavailable, falling back to WASM",
       );
     }
   }

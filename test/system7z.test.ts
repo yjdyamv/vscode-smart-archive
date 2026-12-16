@@ -1,8 +1,8 @@
 /**
- * System 7-Zip tests — Smart Archiver VSCode Extension
+ * Native 7-Zip (bundled 7zz) tests — Smart Archiver VSCode Extension
  *
- * Tests for: 7z detection, compress, decompress, list.
- * These tests require a system 7-Zip installation and are skipped otherwise.
+ * Tests for: bundled 7z detection, compress, decompress, list.
+ * These tests require the bundled native 7zz binary and are skipped otherwise.
  */
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -16,7 +16,6 @@ import {
   listWithSystem7z,
   resetDetectionCache,
   spawnCapture,
-  system7zKnownPaths,
   testArchiveWithSystem7z,
   unwrapInnerTarsWithSystem7z,
 } from "../src/engines/system7z";
@@ -38,32 +37,16 @@ const { spawnSync } = require("child_process") as {
   };
 };
 
-// Use the engine's own detection (bundled 7-Zip ZS first, then a system
-// install that passes its version/capability gates). CI runners often ship
-// p7zip 16.02, which the engine rejects — those runs must skip, not fail.
+// Use the engine's own detection (the bundled 7-Zip ZS binary). When the
+// bundle is missing or cannot run on this platform the tests skip.
 const sz = detectSystem7z();
 
 afterEach(() => {
   resetDetectionCache();
 });
 
-describe("system7zKnownPaths", () => {
-  it("offers absolute candidates for this platform", () => {
-    const paths = system7zKnownPaths();
-    expect(paths.length).toBeGreaterThan(0);
-    expect(paths.every((p) => path.isAbsolute(p))).toBe(true);
-  });
-
-  it.runIf(process.platform === "win32")(
-    "probes the 7-Zip ZS install directory (the fork this project bundles)",
-    () => {
-      expect(system7zKnownPaths()).toContain("C:\\Program Files\\7-Zip-Zstandard\\7z.exe");
-    },
-  );
-});
-
-describe("system 7-Zip", () => {
-  itIf("system7z", "detects system 7-Zip installation", () => {
+describe("bundled native 7-Zip", () => {
+  itIf("system7z", "detects the bundled 7-Zip binary", () => {
     expect(sz).toBeTruthy();
     const r = spawnSync(sz!, [], { stdio: "pipe", timeout: 5000 });
     expect(r.status).toBe(0);

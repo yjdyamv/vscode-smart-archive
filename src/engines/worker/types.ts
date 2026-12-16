@@ -19,8 +19,8 @@ export type ArchiveOp = "compress" | "decompress" | "list" | "isEncrypted" | "mo
 export interface EngineConfig {
   locale: string;
   limits: { maxArchiveSize?: number; maxExtractTotalSize?: number };
-  /** 7-Zip backend: auto | native (system CLI) | bundled (VSIX 7zz) | wasm */
-  sevenZBackend?: "auto" | "native" | "bundled" | "wasm";
+  /** 7-Zip backend: bundled (VSIX 7zz) | wasm */
+  sevenZBackend?: "bundled" | "wasm";
   /** Zstd backend: auto | native (system CLI) | bundled (VSIX 7zz) | wasm */
   zstdBackend?: "auto" | "native" | "bundled" | "wasm";
   /** Brotli backend: auto | native (node:zlib) | bundled (VSIX 7zz) | wasm */

@@ -42,9 +42,8 @@ export function readEngineConfig(): EngineConfig {
         DEFAULT_MAX_EXTRACT_TOTAL_SIZE,
       ),
     },
-    sevenZBackend: validEngineBackend(
+    sevenZBackend: validSevenZBackend(
       config.get("backend.7z", DEFAULT_ENGINE_CONFIG.sevenZBackend),
-      ["native", "bundled", "wasm"],
     ),
     zstdBackend: validEngineBackend(config.get("backend.zstd", DEFAULT_ENGINE_CONFIG.zstdBackend), [
       "native",
@@ -75,6 +74,11 @@ export function readEngineConfig(): EngineConfig {
 /** Validate the tar backend value against its allowed tiers (node-tar, 7zz-wasm). */
 function validTarBackend(raw: string): "auto" | "node-tar" | "wasm" {
   return raw === "node-tar" || raw === "wasm" ? raw : "auto";
+}
+
+/** Validate the 7-Zip backend: only the bundled binary or the WASM worker. */
+function validSevenZBackend(raw: string): "bundled" | "wasm" {
+  return raw === "wasm" ? "wasm" : "bundled";
 }
 
 /** Validate a unified engine-backend value against its allowed native tiers. */

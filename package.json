@@ -568,16 +568,12 @@
         },
         "smart-archiver.backend.7z": {
           "type": "string",
-          "default": "auto",
+          "default": "bundled",
           "enum": [
-            "auto",
-            "native",
             "bundled",
             "wasm"
           ],
           "enumDescriptions": [
-            "%config.backend.7z.auto%",
-            "%config.backend.7z.native%",
             "%config.backend.7z.bundled%",
             "%config.backend.7z.wasm%"
           ],

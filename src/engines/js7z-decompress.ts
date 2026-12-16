@@ -4,7 +4,7 @@
  * Host-side entry point for decompression. Keeps the original
  * decompressWith7z signature; the heavy WASM pipeline now runs in a
  * worker_threads worker (js7z-decompress-core + engines/worker).
- * The system-7z fast path (child process) is unchanged.
+ * The bundled native-7z fast path (child process) is unchanged.
  *
  * @module engines/js7z-decompress
  */
@@ -30,9 +30,9 @@ export async function decompressWith7z(
     outputDir: options.outputDir,
   });
 
-  // Note: unlike compress, the selector keeps system 7z for encrypted
-  // archives here. WASM decompression of password-protected files has
-  // a known copyDirFromFS issue (separate bug). The password risk on
+  // Note: unlike compress, the selector keeps the bundled native 7z for
+  // encrypted archives here. WASM decompression of password-protected files
+  // has a known copyDirFromFS issue (separate bug). The password risk on
   // decompress is the same (CLI exposure), but the user already knows
   // the password — it was just entered — so the window is narrow.
   const { engine, reason } = selectEngine({
@@ -54,19 +54,13 @@ export async function decompressWith7z(
       );
     } catch (err) {
       if (isCancellationError(err)) throw new vscode.CancellationError();
-      // Auto mode promises best-effort: a runtime failure of the chosen
-      // binary must not surface as a hard error when the WASM worker can
-      // still extract. Explicit native/bundled settings keep their chosen
-      // binary and surface the failure instead. The worker path re-extracts
-      // and merges into outputDir, so a partially-unwrapped directory from
-      // the failed system-7z attempt is safe to reuse.
-      const setting = vscode.workspace
-        .getConfiguration("smart-archiver")
-        .get<string>("backend.7z", "auto");
-      if (setting !== "auto") throw err;
+      // A runtime failure of the bundled binary must not surface as a hard
+      // error when the WASM worker can still extract. The worker path
+      // re-extracts and merges into outputDir, so a partially-unwrapped
+      // directory from the failed native-7z attempt is safe to reuse.
       logger.warn(
         { event: "decompress.system7z.fallback", err },
-        "System 7-Zip decompression failed; retrying with the WASM worker",
+        "Bundled 7-Zip decompression failed; retrying with the WASM worker",
       );
       await runArchiveOp(
         "decompress",
