@@ -96,6 +96,43 @@ describe("downloadWithCache force mode", () => {
   });
 });
 
+describe("downloadWithCache hash-bootstrap mode", () => {
+  it("re-downloads fresh instead of reusing an archival hash match", async () => {
+    process.env.SA_HASH_BOOTSTRAP = "1";
+    const dir = tmpDir("sa-boot-");
+    try {
+      const cacheDir = path.join(dir, "cache");
+      const destPath = path.join(dir, "out.bin");
+      const oldData = Buffer.from("old-release-bytes");
+      const newData = Buffer.from("new-release-bytes");
+      fs.mkdirSync(cacheDir, { recursive: true });
+      fs.writeFileSync(path.join(cacheDir, "key"), oldData);
+      fs.writeFileSync(destPath, oldData);
+
+      let fetches = 0;
+      const result = await downloadWithCache({
+        cacheDir,
+        cacheKey: "key",
+        destPath,
+        expectedSha256: sha256(oldData),
+        requireHash: true,
+        label: "bootstrap",
+        fetch: async () => {
+          fetches++;
+          return newData;
+        },
+      });
+
+      expect(fetches).toBe(1);
+      expect(result.status).toBe("downloaded");
+      expect(fs.readFileSync(destPath)).toEqual(newData);
+    } finally {
+      delete process.env.SA_HASH_BOOTSTRAP;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("findFileInTree", () => {
   it("finds a file recursively by basename", () => {
     const dir = tmpDir("sa-find-");

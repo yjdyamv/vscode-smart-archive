@@ -31,7 +31,7 @@ import { pathToFileURL } from "node:url";
 import zlib from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
-import { httpGet, httpGetJson } from "./lib/http.mjs";
+import { fetchReleaseAsset } from "./lib/github.mjs";
 import { extractFileFromTgz } from "./lib/archive.mjs";
 import { downloadWithCache, countStatuses } from "./lib/download.mjs";
 import { persistBootstrapHash } from "./lib/hash-pins.mjs";
@@ -56,15 +56,15 @@ export const ASSET_TRIPLES = [...new Set(Object.values(TARGET_ASSETS).filter(Boo
 
 /** SHA-256 of each rar-rs-cli.<triple>.tar.gz release asset. */
 export const EXPECTED_HASHES = {
-  "darwin-arm64": "4f309f8b44abaf4c3c6f39b9d89d8c76f76430e0d0420ff474fa9a93dee205c8",
-  "darwin-x64": "abcbfd4899bf7446198e2da2b77bf99ea8165589394a7d7ea564f9b655d71d4e",
-  "linux-arm64-musl": "b58cc23e3159208ce8427a756cbf7c55cb17f2c821bf8e2ede53dd1c3cda3e2a",
-  "linux-x64-musl": "f9964a63e43a8a1219106df6882488da356986db5a45220242762d22f3f0fca9",
-  "win32-arm64-msvc": "44ca35f7f8334ac493d3f2a3d99f60f9de99411c0c02b89afb44e03e224a781c",
-  "win32-x64-msvc": "d7d875034748cc713e95af8c204e5b247ca523a3442e520dda0d524ac6a89543",
+  "darwin-arm64": "923419a49b6ca2d6866ef7130c7e84670b2b2863e2d76aedb6413124d307ea82",
+  "darwin-x64": "5e24a59925ba0c7691153e1b22761780d6692580318dd232962f6d3cb28d6e79",
+  "linux-arm64-musl": "376cce80ca6c592afa86c724d815d9952321fe85b6a6c98835f9ee7a84400eaa",
+  "linux-x64-musl": "18b17d1665154a8cd6670871aa1e6fe5e5b53a6bd5d086495128f47d8bab2ca5",
+  "win32-arm64-msvc": "3b732b6f63c4b3a2c970fb4709b78f7da382dc01373836e7c295770d6e142819",
+  "win32-x64-msvc": "d7beb578a8708de6f25814f0deb2d5cbd65cc8fb4647edd468fc200098c842d0",
   // Release documents staged next to the binaries.
   LICENSE: "ea91a8419022b24ab702b681cbf2716b86d7ddb8409c54faacda4af65de99c61",
-  NOTICE: "b7a457ab59ffaf1415997148b8cd48c8427a21b9ea243343aba515a648caca31",
+  NOTICE: "b33126a9f6d0cec928467d52b533a96e5fe6b411d30ac1e5bee80add0cc1c786",
 };
 
 export const DOC_ASSETS = ["LICENSE", "NOTICE"];
@@ -73,38 +73,6 @@ const root = path.join(import.meta.dirname, "..");
 const vendorDir = path.join(root, "vendor", "rar5");
 const cacheDir = path.join(root, ".cache", "rar5-cli");
 const forceDownload = process.env.SA_FORCE_DOWNLOAD === "1";
-
-function assetUrl(name) {
-  return `https://github.com/${RAR5_REPO}/releases/download/v${RAR5_VERSION}/${name}`;
-}
-
-let releasePromise;
-function releaseMetadata() {
-  releasePromise ??= httpGetJson(
-    `https://api.github.com/repos/${RAR5_REPO}/releases/tags/v${RAR5_VERSION}`,
-  );
-  return releasePromise;
-}
-
-/** Direct release URL first; GitHub's API asset endpoint as a network fallback. */
-async function fetchAsset(name) {
-  try {
-    return await httpGet(assetUrl(name));
-  } catch (directError) {
-    let rel;
-    try {
-      rel = await releaseMetadata();
-    } catch {
-      throw directError;
-    }
-    const asset = (rel.assets ?? []).find((candidate) => candidate.name === name);
-    if (!asset?.url) throw directError;
-    return httpGet(asset.url, 5, 60000, {
-      "User-Agent": "smart-archiver-installer",
-      Accept: "application/octet-stream",
-    });
-  }
-}
 
 export function requestedTargets() {
   const raw = process.env.SA_RAR5_TARGETS;
@@ -124,14 +92,21 @@ export function requestedTargets() {
 
 async function download(assetName, key = assetName) {
   const expected = EXPECTED_HASHES[key];
+  const bootstrapping = process.env.SA_HASH_BOOTSTRAP === "1";
   const result = await downloadWithCache({
     cacheDir,
     cacheKey: `${RAR5_VERSION}/${assetName}`,
     destPath: path.join(cacheDir, assetName),
-    expectedSha256: expected,
+    expectedSha256: bootstrapping ? undefined : expected,
     requireHash: true,
     label: `rar-rs ${assetName}`,
-    fetch: () => fetchAsset(assetName),
+    fetch: () =>
+      fetchReleaseAsset({
+        repo: RAR5_REPO,
+        tag: `v${RAR5_VERSION}`,
+        assetName,
+        expectedSha256: bootstrapping ? undefined : expected,
+      }),
   });
   if (result.status === "downloaded" || process.env.SA_HASH_BOOTSTRAP === "1") {
     const cached = path.join(cacheDir, assetName);

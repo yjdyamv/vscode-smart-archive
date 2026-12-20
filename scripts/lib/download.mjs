@@ -14,6 +14,8 @@ async function downloadWithCache({
 }) {
   const name = label || cacheKey;
   const forceDownload = process.env.SA_FORCE_DOWNLOAD === "1";
+  const bootstrap = process.env.SA_HASH_BOOTSTRAP === "1";
+  const freshDownload = forceDownload || bootstrap;
 
   // A staged destination is only reusable when it already matches the
   // pinned hash. Anything else (local dev build, previous release, partial
@@ -21,7 +23,7 @@ async function downloadWithCache({
   // binaries. Bootstrap mode re-downloads fresh so the printed hash always
   // describes the current release asset. SA_FORCE_DOWNLOAD=1 skips the
   // cache/destination entirely for a fresh-download verification.
-  if (!forceDownload && fs.existsSync(destPath)) {
+  if (!freshDownload && fs.existsSync(destPath)) {
     const existing = fs.readFileSync(destPath);
     if (expectedSha256 && sha256(existing) === expectedSha256) {
       return { status: "skipped" };
@@ -35,7 +37,7 @@ async function downloadWithCache({
 
   const cachedFile = path.join(cacheDir, cacheKey);
 
-  if (!forceDownload && fs.existsSync(cachedFile)) {
+  if (!freshDownload && fs.existsSync(cachedFile)) {
     const cached = fs.readFileSync(cachedFile);
     if (expectedSha256) {
       if (sha256(cached) !== expectedSha256) {

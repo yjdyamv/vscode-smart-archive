@@ -35,6 +35,7 @@
 import fs from "fs";
 import path from "path";
 import { pathToFileURL } from "node:url";
+import { githubMirrors } from "./lib/http.mjs";
 import { RAR5_REPO, RAR5_VERSION } from "./lib/releases.mjs";
 
 const UPSTREAM_7Z_REPO = "mcmilk/7-Zip-zstd";
@@ -45,7 +46,7 @@ export function normalizeTag(tag) {
   return String(tag).replace(/^v/, "");
 }
 
-export async function defaultFetchJson(url) {
+async function fetchJsonOnce(url) {
   // npm registry rejects requests without a User-Agent (406) and does not
   // accept GitHub's Accept header — only tag GitHub API calls with it.
   const headers = { "User-Agent": "smart-archiver-vscode" };
@@ -55,6 +56,22 @@ export async function defaultFetchJson(url) {
   const res = await fetch(url, { headers });
   if (!res.ok) throw new Error(`GET ${url} -> ${res.status}`);
   return res.json();
+}
+
+export async function defaultFetchJson(url) {
+  try {
+    return await fetchJsonOnce(url);
+  } catch (err) {
+    if (!/^https:\/\/(?:api\.)?github\.com\//.test(url)) throw err;
+    for (const prefix of githubMirrors()) {
+      try {
+        return await fetchJsonOnce(`${prefix}${url}`);
+      } catch {
+        // try the next mirror
+      }
+    }
+    throw err;
+  }
 }
 
 async function latestGithubTag(repo, fetchJson) {
