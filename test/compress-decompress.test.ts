@@ -28,6 +28,7 @@ import {
 } from "../src/engines/js7z-compress-core";
 import { copyDirToFS, ensureDirSync } from "../src/utils/fs";
 import { createTarFileWithBundled7z } from "../src/engines/tar-writer";
+import * as tarWriter from "../src/engines/tar-writer";
 import { gate } from "./gates";
 import { tmpDir } from "./tmp";
 
@@ -442,6 +443,81 @@ describe("tar backend selection (smart-archiver.backend.tar)", () => {
     });
     const result = await decompressToMap(out);
     expect(result["src/sub/a.txt"]).toBe("hello");
+  });
+
+  async function decompressPlainTarToMap(archivePath: string): Promise<Record<string, string>> {
+    const j = await trackedJS7z();
+    try {
+      j.FS.writeFile("/a.tar", new Uint8Array(fs.readFileSync(archivePath)));
+      j.FS.mkdir("/o");
+      await run7z(j, ["x", "/a.tar", "-o/o", "-y"]);
+      const result: Record<string, string> = {};
+      copyFS(j, "/o", "", result);
+      return result;
+    } finally {
+      disposeJS7z(j);
+    }
+  }
+
+  it("wasm backend: plain .tar matches the bundled writer entry-for-entry", async () => {
+    const work = tmpDir("sat_tarb5_");
+    const srcDir = path.join(work, "src");
+    fs.mkdirSync(path.join(srcDir, "sub", "deep"), { recursive: true });
+    fs.writeFileSync(path.join(srcDir, "sub", "deep", "a.txt"), "hello");
+    fs.writeFileSync(path.join(srcDir, "b.txt"), "world");
+    // No 100-byte ustar name field can hold this basename: both backends must
+    // emit a PAX extended header or the extracted name comes back truncated.
+    const longName = "只".repeat(40) + ".文档";
+    expect(Buffer.byteLength(longName)).toBeGreaterThan(100);
+    fs.writeFileSync(path.join(srcDir, longName), "cjk");
+
+    const plainTarFormat = {
+      label: "tar",
+      description: "",
+      canCreate: true,
+      supportsEncryption: false,
+    };
+    const options = (outputPath: string) => ({
+      targets: [{ fsPath: srcDir }],
+      format: plainTarFormat,
+      outputPath,
+      password: "",
+      level: 5,
+    });
+
+    // Plain .tar has no outer compression step, so this is the only test that
+    // reaches the `format.label === "tar"` branch of compressWith7z — the
+    // wrapped suites all take the tar.gz branch above it.
+    const wasmOut = path.join(work, "wasm.tar");
+    // Pin the branch, not just the bytes: the point of "wasm" is that the
+    // native writer is never invoked, so a silent fall-back to bundled would
+    // otherwise pass unnoticed (identical archives either way).
+    const spy = vi.spyOn(tarWriter, "createTarFileWithBundled7z");
+    try {
+      setTarBackend("wasm");
+      try {
+        await compressWasmCore(options(wasmOut));
+      } finally {
+        setTarBackend("bundled");
+      }
+      expect(spy).toHaveBeenCalledTimes(0);
+
+      const bundledOut = path.join(work, "bundled.tar");
+      await compressWasmCore(options(bundledOut));
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      const wasmMap = await decompressPlainTarToMap(wasmOut);
+      const bundledMap = await decompressPlainTarToMap(bundledOut);
+      expect(wasmMap["src/" + longName]).toBe("cjk");
+      expect(wasmMap["src/sub/deep/a.txt"]).toBe("hello");
+      expect(wasmMap["src/b.txt"]).toBe("world");
+      // Interchangeable output: switching smart-archiver.backend.tar must never
+      // change what a consumer sees, so compare the full maps, not one field.
+      expect(Object.keys(wasmMap).sort()).toEqual(Object.keys(bundledMap).sort());
+      expect(wasmMap).toEqual(bundledMap);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it.runIf(process.platform === "win32")(
