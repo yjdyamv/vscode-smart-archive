@@ -33,4 +33,3 @@ implementation, which contains no unRAR-derived code.
 | iconv-lite | MIT | <https://github.com/ashtuchkin/iconv-lite> |
 | minimatch | BlueOak-1.0.0 | <https://github.com/isaacs/minimatch> |
 | pino | MIT | <https://github.com/pinojs/pino> |
-| node-tar | BlueOak-1.0.0 | <https://github.com/isaacs/node-tar> |

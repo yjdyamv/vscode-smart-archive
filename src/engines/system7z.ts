@@ -552,9 +552,9 @@ export async function compressWithSystem7z(
       if (tarGroups.length === 0) {
         throw new Error("No files to add to TAR archive");
       }
-      // Standard PAX headers (POSIX-correct long names, matches the node-tar
-      // backend). The bundled 7zz and any system 7-Zip accepted here are all
-      // modern builds (bundled 7-Zip ZS 26.02), so -mm=pax always works.
+      // Standard PAX headers (POSIX-correct long names). Every 7-Zip build
+      // accepted here is modern (bundled 7-Zip ZS 26.02 / recent system
+      // install), so -mm=pax always works.
       let tarEntryCount = 0;
       for (let i = 0; i < tarGroups.length; i++) {
         const group = tarGroups[i];

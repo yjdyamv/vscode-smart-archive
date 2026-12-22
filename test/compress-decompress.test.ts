@@ -27,7 +27,8 @@ import {
   setTarBackend,
 } from "../src/engines/js7z-compress-core";
 import { copyDirToFS, ensureDirSync } from "../src/utils/fs";
-import { createTarFile } from "../src/engines/tar-writer";
+import { createTarFileWithBundled7z } from "../src/engines/tar-writer";
+import { gate } from "./gates";
 import { tmpDir } from "./tmp";
 
 beforeEach(() => {
@@ -201,7 +202,7 @@ describe("js7z compress/decompress", () => {
 // These tests call the REAL production functions instead of
 // constructing raw 7z CLI arguments.  They exercise format
 // dispatching, -xr! flag generation, toBinaryVolumeSize,
-// validatePassword, createTarFile, and codec compression.
+// validatePassword, tar writing, and codec compression.
 // ════════════════════════════════════════════════════════════════════
 
 describe("production pipeline round-trips", () => {
@@ -394,7 +395,7 @@ describe("tar backend selection (smart-archiver.backend.tar)", () => {
     }
   }
 
-  it("wasm backend: 7zz-written PAX tar round-trips with node-tar layout", async () => {
+  it("wasm backend: 7zz-written PAX tar round-trips", async () => {
     const work = tmpDir("sat_tarb_");
     const srcDir = path.join(work, "src");
     const sub = path.join(srcDir, "sub");
@@ -893,12 +894,14 @@ describe("split volumes", () => {
 // Format conversion
 // ════════════════════════════════════════════════════════════════════
 
-describe("tar writer (node-tar backend)", () => {
-  it("creates a tar with long paths that the WASM 7zz lists and extracts", async () => {
+describe("tar writer (bundled 7zz backend)", () => {
+  const itBundled = gate("bundled7zz") ? it : it.skip;
+
+  itBundled("creates a tar with long paths that the WASM 7zz lists and extracts", async () => {
     const tmp = tmpDir("sat_");
     try {
       // Deep ASCII dir chain whose relative name exceeds the 100-byte
-      // ustar name field — node-tar splits it into prefix + name.
+      // ustar name field — PAX carries it in an extended header.
       const deep = path.join(tmp, "d".repeat(50), "e".repeat(30), "f".repeat(20));
       fs.mkdirSync(deep, { recursive: true });
       const deepFile = path.join(deep, "payload.txt");
@@ -909,7 +912,11 @@ describe("tar writer (node-tar backend)", () => {
       fs.writeFileSync(path.join(tmp, longBase), "cjk content");
 
       const tarPath = path.join(tmp, "long.tar");
-      await createTarFile(tarPath, [path.join(tmp, "d".repeat(50)), path.join(tmp, longBase)]);
+      const ok = await createTarFileWithBundled7z(tarPath, [
+        path.join(tmp, "d".repeat(50)),
+        path.join(tmp, longBase),
+      ]);
+      expect(ok).toBe(true);
 
       // Oracle round-trip: extract the produced tar with the raw WASM 7zz
       // and compare every entry byte-for-byte. Entries are stored under
@@ -930,7 +937,7 @@ describe("tar writer (node-tar backend)", () => {
     }
   });
 
-  it("follows symlinks at top level and nested, skips broken links", async () => {
+  itBundled("follows symlinks at top level and nested, skips broken links", async () => {
     const tmp = tmpDir("sat_");
     try {
       const nested = path.join(tmp, "nested");
@@ -951,7 +958,10 @@ describe("tar writer (node-tar backend)", () => {
 
       // Top-level symlink target: the writer follows it (entry = link.txt
       // with the target's content).
-      await createTarFile(path.join(tmp, "top.tar"), [path.join(tmp, "link.txt")]);
+      const topOk = await createTarFileWithBundled7z(path.join(tmp, "top.tar"), [
+        path.join(tmp, "link.txt"),
+      ]);
+      expect(topOk).toBe(true);
       const j = await trackedJS7z();
       j.FS.writeFile("/top.tar", fs.readFileSync(path.join(tmp, "top.tar")));
       j.FS.mkdir("/o1");
@@ -963,7 +973,8 @@ describe("tar writer (node-tar backend)", () => {
       // Nested symlink: the writer dereferences it (WASM 7z has no GNU tar
       // type '2'), so the valid link is packed as its target's content and
       // the broken link is skipped.
-      await createTarFile(path.join(tmp, "nested.tar"), [nested]);
+      const nestedOk = await createTarFileWithBundled7z(path.join(tmp, "nested.tar"), [nested]);
+      expect(nestedOk).toBe(true);
       const j2 = await trackedJS7z();
       j2.FS.writeFile("/n.tar", fs.readFileSync(path.join(tmp, "nested.tar")));
       j2.FS.mkdir("/o2");

@@ -1,12 +1,10 @@
 /**
  * TAR writer — Smart Archiver VSCode Extension
  *
- * JS tar backend: streams a TAR archive to disk with node-tar's Pack,
- * never loading files into memory (bypasses WASM limits). Used by the
- * worker/WASM engine for wrapped formats (tar.gz / tar.zst / ...). The
- * system7z engine runs its own native backend (`7z a -ttar` with a
- * pre-walked @listfile); this module owns the shared pre-walk both
- * backends use.
+ * Writes the inner tar for wrapped formats (tar.gz / tar.zst / ...) and for
+ * plain .tar with the bundled native 7zz (`a -mm=pax -ttar @listfile`). This
+ * module also owns the cycle-safe, exclusion-aware pre-walk that every
+ * tar-writing path shares (collectTarPaths).
  *
  * @module engines/tar-writer
  */
@@ -15,7 +13,6 @@ import * as fs from "fs";
 import * as path from "path";
 import * as os from "os";
 import { spawn } from "child_process";
-import { Pack } from "tar";
 import { prepareExclusions, isPathExcluded, isTargetExcluded } from "../utils/exclude";
 import { CancelledError, isCancellationError } from "../utils/cancellation";
 import { logger } from "../utils/logger-core";
@@ -407,125 +404,5 @@ export async function createTarFileWithBundled7z(
     } catch {
       // best effort
     }
-  }
-}
-
-export async function createTarFile(
-  outputPath: string,
-  localPaths: readonly string[],
-  token?: TokenLike,
-  excludePatterns: string[] = [],
-  progress?: ProgressLike,
-): Promise<void> {
-  if (localPaths.length === 0) {
-    throw new Error("No files to add to TAR archive");
-  }
-
-  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-  const exclusions = prepareExclusions(excludePatterns);
-  // When several targets are selected, top-level entries matching an exclude
-  // pattern (e.g. a co-selected node_modules folder beside src) are dropped,
-  // matching the non-wrapped/system-7z paths. A single explicit target is
-  // always kept even if its own name matches a pattern.
-  const targets =
-    localPaths.length > 1
-      ? localPaths.filter((loc) => !isTargetExcluded(loc, exclusions))
-      : localPaths;
-  if (targets.length === 0) {
-    throw new Error("No files to add to TAR archive");
-  }
-  const totalBytes = progress ? computeTotalBytes(targets, exclusions, token) : 0;
-
-  // Pre-walk every target into an explicit entry list. Each target is stored
-  // under its own basename (mirroring the non-wrapped engine), never relative
-  // to the first target's parent — multiple workspace folders can live in
-  // different parents (or even different drives), where a shared root would
-  // produce "../" entries that tar/7z flatten into duplicate members.
-  const entries: { sourcePath: string; archivePath: string }[] = [];
-  const archiveByAbsolute = new Map<string, string>();
-  const absKey = (p: string): string => {
-    const abs = path.resolve(p);
-    return process.platform === "win32" ? abs.replace(/\\/g, "/") : abs;
-  };
-  const pushEntry = (sourcePath: string, archivePath: string): void => {
-    entries.push({ sourcePath, archivePath });
-    archiveByAbsolute.set(absKey(sourcePath), archivePath);
-  };
-  for (const loc of targets) {
-    if (token?.isCancellationRequested) throw new CancelledError();
-    // statSync follows top-level symlinks: a link to a file is stored as
-    // its content, a link to a directory is walked like a directory.
-    const st = fs.statSync(loc);
-    if (isSpecialEntry(st)) {
-      // A top-level FIFO/socket/device has no readable content — packing
-      // it would block forever. Skip it so the packer never waits on it.
-      logger.warn({ event: "tarWriter.specialSkip", path: loc, source: "createTarFile" });
-      continue;
-    }
-    const rootName = path.basename(loc);
-    pushEntry(loc, rootName);
-    if (st.isDirectory()) {
-      const walk = collectTarPaths(loc, exclusions, token);
-      const toRel = (full: string): string => {
-        const rel = path.relative(loc, full).replace(/\\/g, "/");
-        return rel ? `${rootName}/${rel}` : rootName;
-      };
-      for (const d of walk.dirs) pushEntry(d, toRel(d));
-      for (const f of walk.files) pushEntry(f, toRel(f));
-    }
-  }
-
-  let written = 0;
-  let lastPct = 0;
-  const reportProgress = () => {
-    if (!progress || totalBytes <= 0) return;
-    const pct = Math.min(99, Math.floor((written / totalBytes) * 100));
-    if (pct > lastPct && pct > 0) {
-      progress.report({ message: `${pct}%`, increment: pct - lastPct });
-      lastPct = pct;
-    }
-  };
-
-  const pack = new Pack({
-    cwd: path.dirname(targets[0]),
-    follow: true, // dereference symlinks → store the target's content
-    portable: true, // omit uid/gid/uname — WASM-7z-clean headers
-    noDirRecurse: true, // pack exactly the pre-walked entries
-    // Absolute source paths work across parents/drives; rewrite each header
-    // back to the target-relative archive path selected above.
-    preservePaths: true,
-    onWriteEntry: (entry) => {
-      const mapped = archiveByAbsolute.get(entry.absolute);
-      if (mapped === undefined) return;
-      entry.path = entry.type === "Directory" ? `${mapped.replace(/\/+$/, "")}/` : mapped;
-    },
-  });
-  // Byte-accurate progress: every streamed tar byte (headers + content).
-  pack.on("data", (chunk: Buffer) => {
-    written += chunk.length;
-    reportProgress();
-  });
-  const stream = fs.createWriteStream(outputPath);
-  pack.pipe(stream);
-  const done = new Promise<void>((resolve, reject) => {
-    stream.on("error", reject);
-    stream.on("close", resolve);
-    pack.on("error", reject);
-  });
-  const cancelSub = token?.onCancellationRequested?.(() => {
-    if (!pack.destroyed) pack.destroy(new CancelledError());
-  });
-  try {
-    for (const entry of entries) {
-      if (token?.isCancellationRequested && !pack.destroyed) {
-        pack.destroy(new CancelledError());
-      }
-      if (pack.destroyed) break;
-      pack.add(entry.sourcePath);
-    }
-    if (!pack.destroyed) pack.end();
-    await done;
-  } finally {
-    cancelSub?.dispose?.();
   }
 }

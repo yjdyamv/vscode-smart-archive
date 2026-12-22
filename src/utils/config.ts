@@ -55,7 +55,7 @@ export function readEngineConfig(): EngineConfig {
       config.get("backend.lz4", DEFAULT_ENGINE_CONFIG.lz4Backend),
     ),
     tarBackend: validBundledOrWasmBackend(
-      config.get("backend.wasmTar", DEFAULT_ENGINE_CONFIG.tarBackend),
+      config.get("backend.tar", DEFAULT_ENGINE_CONFIG.tarBackend),
     ),
     compressionLevel: config.get(
       "default.compressionLevel",

@@ -64,8 +64,7 @@
     "7zip-zstd-wasm": "^26.5.0",
     "iconv-lite": "^0.7.3",
     "minimatch": "^11.0.9",
-    "pino": "^10.3.1",
-    "tar": "^7.5.22"
+    "pino": "^10.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.2.0",
@@ -618,7 +617,7 @@
           ],
           "description": "%config.backend.lz4.description%"
         },
-        "smart-archiver.backend.wasmTar": {
+        "smart-archiver.backend.tar": {
           "type": "string",
           "default": "bundled",
           "enum": [
@@ -626,10 +625,10 @@
             "wasm"
           ],
           "enumDescriptions": [
-            "%config.backend.wasmTar.bundled%",
-            "%config.backend.wasmTar.wasm%"
+            "%config.backend.tar.bundled%",
+            "%config.backend.tar.wasm%"
           ],
-          "description": "%config.backend.wasmTar.description%"
+          "description": "%config.backend.tar.description%"
         },
         "smart-archiver.compression.method": {
           "type": "string",

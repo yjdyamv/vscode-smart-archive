@@ -12,7 +12,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import * as fs from "fs";
 import * as path from "path";
 import { execSync } from "child_process";
-import { createTarFile } from "../src/engines/tar-writer";
+import { createTarFileWithBundled7z } from "../src/engines/tar-writer";
 import { bundled7zPath } from "../src/engines/bundled7z";
 import { gate } from "./gates";
 import { tmpDir } from "./tmp";
@@ -67,7 +67,7 @@ describe("tar-writer symlink handling", () => {
       mkJunction(proj, path.join(proj, ".claude"), agent);
 
       const tarPath = path.join(td, "proj.tar");
-      await createTarFile(tarPath, [proj]);
+      expect(await createTarFileWithBundled7z(tarPath, [proj])).toBe(true);
 
       // Extract with system 7z (bundled 7zz) into a scratch dir.
       const out = path.join(td, "out");
@@ -100,7 +100,7 @@ describe("tar-writer symlink handling", () => {
       mkJunction(a, path.join(a, "loop"), proj);
 
       const tarPath = path.join(td, "proj.tar");
-      await createTarFile(tarPath, [proj]);
+      expect(await createTarFileWithBundled7z(tarPath, [proj])).toBe(true);
 
       const out = path.join(td, "out");
       fs.mkdirSync(out, { recursive: true });

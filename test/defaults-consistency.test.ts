@@ -77,7 +77,7 @@ describe("package.json defaults match code defaults", () => {
     expect(settingDefault("backend.lz4")).toBe(DEFAULT_ENGINE_CONFIG.lz4Backend);
   });
 
-  it("backend.wasmTar", () => {
-    expect(settingDefault("backend.wasmTar")).toBe(DEFAULT_ENGINE_CONFIG.tarBackend);
+  it("backend.tar", () => {
+    expect(settingDefault("backend.tar")).toBe(DEFAULT_ENGINE_CONFIG.tarBackend);
   });
 });

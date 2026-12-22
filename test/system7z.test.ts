@@ -19,7 +19,7 @@ import {
   testArchiveWithSystem7z,
   unwrapInnerTarsWithSystem7z,
 } from "../src/engines/system7z";
-import { createTarFile } from "../src/engines/tar-writer";
+import { createTarFileWithBundled7z } from "../src/engines/tar-writer";
 import { setSecurityLimits } from "../src/utils/security";
 import { itIf } from "./gates";
 import { tmpDir } from "./tmp";
@@ -691,7 +691,7 @@ describe("bundled native 7-Zip", () => {
     const src = path.join(tdir, "src.txt");
     fs.writeFileSync(src, "inner content");
     const tarPath = path.join(tdir, "bundle.tar");
-    await createTarFile(tarPath, [src]);
+    expect(await createTarFileWithBundled7z(tarPath, [src])).toBe(true);
 
     const outDir = path.join(tdir, "out");
     fs.mkdirSync(outDir);
