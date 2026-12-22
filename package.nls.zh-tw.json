@@ -60,5 +60,22 @@
   "config.cache.maxPreviewMB.description": "預覽快取保留的最大單檔大小（MB）；更大的預覽用工作階段暫存目錄。0 停用快取。",
   "config.cache.ttlDays.description": "快取預覽未被再次預覽時的保留天數。",
   "config.cache.maxMB.description": "預覽快取的磁碟總預算（MB）。",
-  "config.cache.maxFiles.description": "預覽快取的最大檔案數。"
+  "config.cache.maxFiles.description": "預覽快取的最大檔案數。",
+  "command.compress.title": "Smart Archiver: 壓縮",
+  "command.compress.shortTitle": "壓縮",
+  "command.decompress.title": "Smart Archiver: 解壓",
+  "command.decompress.shortTitle": "解壓",
+  "command.extractTo.title": "Smart Archiver: 解壓到…",
+  "command.extractTo.shortTitle": "解壓到…",
+  "command.browse.title": "Smart Archiver: 瀏覽內容",
+  "command.browse.shortTitle": "瀏覽內容",
+  "command.paste.title": "Smart Archiver: 貼上所複製的檔案",
+  "command.paste.shortTitle": "貼上檔案",
+  "command.addToArchive.title": "Smart Archiver: 新增到壓縮檔",
+  "command.addToArchive.shortTitle": "新增到壓縮檔",
+  "command.repair.title": "Smart Archiver: 修復歸檔",
+  "command.repair.shortTitle": "修復歸檔",
+  "command.rebuildVolumes.title": "Smart Archiver: 重建缺失分卷",
+  "command.rebuildVolumes.shortTitle": "重建分卷",
+  "command.togglePasswordVisibility.title": "Smart Archiver: 顯示/隱藏密碼"
 }

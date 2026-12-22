@@ -60,5 +60,22 @@
   "config.cache.maxPreviewMB.description": "Largest file (MB) the preview cache holds; larger previews use the session temp dir. 0 disables the cache.",
   "config.cache.ttlDays.description": "Days a cached preview survives without being previewed again.",
   "config.cache.maxMB.description": "Total disk budget (MB) for the preview cache.",
-  "config.cache.maxFiles.description": "Maximum number of files in the preview cache."
+  "config.cache.maxFiles.description": "Maximum number of files in the preview cache.",
+  "command.compress.title": "Smart Archiver: Compress",
+  "command.compress.shortTitle": "Compress",
+  "command.decompress.title": "Smart Archiver: Extract",
+  "command.decompress.shortTitle": "Extract",
+  "command.extractTo.title": "Smart Archiver: Extract to…",
+  "command.extractTo.shortTitle": "Extract to…",
+  "command.browse.title": "Smart Archiver: Browse Contents",
+  "command.browse.shortTitle": "Browse Contents",
+  "command.paste.title": "Smart Archiver: Paste Copied Files",
+  "command.paste.shortTitle": "Paste Files",
+  "command.addToArchive.title": "Smart Archiver: Add to Archive",
+  "command.addToArchive.shortTitle": "Add to Archive",
+  "command.repair.title": "Smart Archiver: Repair Archive",
+  "command.repair.shortTitle": "Repair Archive",
+  "command.rebuildVolumes.title": "Smart Archiver: Rebuild Missing Volumes",
+  "command.rebuildVolumes.shortTitle": "Rebuild Volumes",
+  "command.togglePasswordVisibility.title": "Smart Archiver: Show/Hide Password"
 }

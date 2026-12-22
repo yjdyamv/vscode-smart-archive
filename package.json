@@ -244,53 +244,53 @@
     "commands": [
       {
         "command": "yjdyamv.smart-archiver.compress",
-        "title": "Smart Archiver: Compress",
-        "shortTitle": "Compress",
+        "title": "%command.compress.title%",
+        "shortTitle": "%command.compress.shortTitle%",
         "icon": "$(archive)"
       },
       {
         "command": "yjdyamv.smart-archiver.decompress",
-        "title": "Smart Archiver: Extract",
-        "shortTitle": "Extract",
+        "title": "%command.decompress.title%",
+        "shortTitle": "%command.decompress.shortTitle%",
         "icon": "$(folder-opened)"
       },
       {
         "command": "yjdyamv.smart-archiver.extractTo",
-        "title": "Smart Archiver: Extract to…",
-        "shortTitle": "Extract to…",
+        "title": "%command.extractTo.title%",
+        "shortTitle": "%command.extractTo.shortTitle%",
         "icon": "$(folder-opened)"
       },
       {
         "command": "yjdyamv.smart-archiver.browse",
-        "title": "Smart Archiver: Browse Contents",
-        "shortTitle": "Browse Contents",
+        "title": "%command.browse.title%",
+        "shortTitle": "%command.browse.shortTitle%",
         "icon": "$(list-tree)"
       },
       {
         "command": "yjdyamv.smart-archiver.paste",
-        "title": "Smart Archiver: Paste Copied Files",
-        "shortTitle": "Paste Files"
+        "title": "%command.paste.title%",
+        "shortTitle": "%command.paste.shortTitle%"
       },
       {
         "command": "yjdyamv.smart-archiver.addToArchive",
-        "title": "Smart Archiver: Add to Archive",
-        "shortTitle": "Add to Archive"
+        "title": "%command.addToArchive.title%",
+        "shortTitle": "%command.addToArchive.shortTitle%"
       },
       {
         "command": "yjdyamv.smart-archiver.repair",
-        "title": "Smart Archiver: Repair Archive",
-        "shortTitle": "Repair Archive",
+        "title": "%command.repair.title%",
+        "shortTitle": "%command.repair.shortTitle%",
         "icon": "$(wrench)"
       },
       {
         "command": "yjdyamv.smart-archiver.rebuildVolumes",
-        "title": "Smart Archiver: Rebuild Missing Volumes",
-        "shortTitle": "Rebuild Volumes",
+        "title": "%command.rebuildVolumes.title%",
+        "shortTitle": "%command.rebuildVolumes.shortTitle%",
         "icon": "$(debug-restart)"
       },
       {
         "command": "yjdyamv.smart-archiver.togglePasswordVisibility",
-        "title": "Smart Archiver: Show/Hide Password"
+        "title": "%command.togglePasswordVisibility.title%"
       }
     ],
     "keybindings": [

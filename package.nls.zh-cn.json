@@ -60,5 +60,22 @@
   "config.cache.maxPreviewMB.description": "预览缓存保留的最大单文件大小（MB）；更大的预览用会话临时目录。0 禁用缓存。",
   "config.cache.ttlDays.description": "缓存预览未被再次预览时的保留天数。",
   "config.cache.maxMB.description": "预览缓存的磁盘总预算（MB）。",
-  "config.cache.maxFiles.description": "预览缓存的最大文件数。"
+  "config.cache.maxFiles.description": "预览缓存的最大文件数。",
+  "command.compress.title": "Smart Archiver: 压缩",
+  "command.compress.shortTitle": "压缩",
+  "command.decompress.title": "Smart Archiver: 解压",
+  "command.decompress.shortTitle": "解压",
+  "command.extractTo.title": "Smart Archiver: 解压到…",
+  "command.extractTo.shortTitle": "解压到…",
+  "command.browse.title": "Smart Archiver: 浏览内容",
+  "command.browse.shortTitle": "浏览内容",
+  "command.paste.title": "Smart Archiver: 粘贴复制的文件",
+  "command.paste.shortTitle": "粘贴文件",
+  "command.addToArchive.title": "Smart Archiver: 添加到压缩包",
+  "command.addToArchive.shortTitle": "添加到压缩包",
+  "command.repair.title": "Smart Archiver: 修复归档",
+  "command.repair.shortTitle": "修复归档",
+  "command.rebuildVolumes.title": "Smart Archiver: 重建缺失分卷",
+  "command.rebuildVolumes.shortTitle": "重建分卷",
+  "command.togglePasswordVisibility.title": "Smart Archiver: 显示/隐藏密码"
 }
