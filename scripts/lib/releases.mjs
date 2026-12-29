@@ -13,4 +13,4 @@
 export const RAR5_REPO = "yjdyamv/rar-rs";
 
 /** Release tag the installer pins (keep the assets map in sync). */
-export const RAR5_VERSION = "0.24.0";
+export const RAR5_VERSION = "0.25.0";
