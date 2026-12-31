@@ -931,7 +931,10 @@ export async function decompressWithSystem7z(
   ensureDirSync(stagingParent);
   const stagingDir = fs.mkdtempSync(path.join(stagingParent, ".sa7z_"));
 
-  const args: string[] = ["x", `-o${stagingDir}`, "-mmt=on"];
+  // Raw brotli streams fail with -mmt=on in the bundled 7zz (decoder bug);
+  // every other supported stream/archive format benefits from multithreading.
+  const ext = getFullExt(options.inputPath);
+  const args: string[] = ["x", `-o${stagingDir}`, ext === ".br" ? "-mmt=off" : "-mmt=on"];
   // 7-Zip only prints live percentages when the output is a console; with
   // piped stdio (as here) it stays silent, so the progress bar would sit on
   // the initial message until the end. -bsp1 forces progress onto stdout

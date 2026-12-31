@@ -8,8 +8,8 @@ import * as fs from "fs";
 import { j7zCompressDir, disposeJS7z } from "./helpers";
 import { JS7z } from "../src/engines/js7z-factory";
 import { parse7zListing } from "../src/utils/parse7z";
-import { getFullExt } from "../src/constants";
-import { uniquePath } from "../src/providers/webview/helpers";
+import { getFormatByExt, getFullExt } from "../src/constants";
+import { isReadOnlyExt, uniquePath } from "../src/providers/webview/helpers";
 import { itIf } from "./gates";
 import { tmpDir } from "./tmp";
 
@@ -186,6 +186,33 @@ describe("archive naming conventions", () => {
     expect(getFullExt("file.7z")).toBe(".7z");
     expect(getFullExt("file.zip")).toBe(".zip");
     expect(getFullExt("file.txt")).toBe(".txt");
+    expect(getFullExt("app.jar")).toBe(".jar");
+  });
+
+  it("treats ZIP-based package formats as extraction-only read-only archives", () => {
+    for (const ext of [
+      ".jar",
+      ".war",
+      ".ear",
+      ".apk",
+      ".aar",
+      ".whl",
+      ".nupkg",
+      ".xpi",
+      ".crx",
+      ".ipa",
+    ]) {
+      expect(getFormatByExt(ext)?.canCreate).toBe(false);
+      expect(isReadOnlyExt(ext)).toBe(true);
+    }
+  });
+
+  it("registers single-file compression streams as stream archives", () => {
+    for (const ext of [".zst", ".lz4", ".br", ".lzma", ".lz"]) {
+      expect(getFormatByExt(ext)?.category).toBe("stream");
+      expect(getFormatByExt(ext)?.canCreate).toBe(false);
+      expect(isReadOnlyExt(ext)).toBe(true);
+    }
   });
 
   it("uniquePath returns input when path is free", () => {

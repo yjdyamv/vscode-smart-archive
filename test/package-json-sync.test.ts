@@ -26,7 +26,7 @@ const ARCHIVE_ITEMS = [
 ] as const;
 
 /** When-regex patterns that are intentional additions over DECOMPRESS_EXTENSIONS. */
-const EXTRA_PATTERNS = new Set(["7z.[0-9]+", "zip.[0-9]+", "r\\d{2}", "zst", "lz", "lzma"]);
+const EXTRA_PATTERNS = new Set(["7z.[0-9]+", "zip.[0-9]+", "r\\d{2}"]);
 
 /** Pull the unescaped alternation out of a `resourceFilename =~ /…/` clause. */
 function alternationOf(when: string): Set<string> {

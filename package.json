@@ -172,6 +172,18 @@
             "filenamePattern": "*.zst"
           },
           {
+            "filenamePattern": "*.lz4"
+          },
+          {
+            "filenamePattern": "*.br"
+          },
+          {
+            "filenamePattern": "*.lzma"
+          },
+          {
+            "filenamePattern": "*.lz"
+          },
+          {
             "filenamePattern": "*.cab"
           },
           {
@@ -236,6 +248,36 @@
           },
           {
             "filenamePattern": "*.vsix"
+          },
+          {
+            "filenamePattern": "*.jar"
+          },
+          {
+            "filenamePattern": "*.war"
+          },
+          {
+            "filenamePattern": "*.ear"
+          },
+          {
+            "filenamePattern": "*.apk"
+          },
+          {
+            "filenamePattern": "*.aar"
+          },
+          {
+            "filenamePattern": "*.whl"
+          },
+          {
+            "filenamePattern": "*.nupkg"
+          },
+          {
+            "filenamePattern": "*.xpi"
+          },
+          {
+            "filenamePattern": "*.crx"
+          },
+          {
+            "filenamePattern": "*.ipa"
           }
         ]
       }
@@ -346,17 +388,17 @@
         {
           "command": "yjdyamv.smart-archiver.decompress",
           "group": "6_smartarchiver",
-          "when": "resourceFilename =~ /\\.(7z|7z\\.[0-9]+|zip|zip\\.[0-9]+|rar|r\\d{2}|tar|gz|bz2|xz|zst|wim|tgz|tbz2|tbz|txz|tzst|tlz|tlz4|tbr|lz|lzma|tar\\.gz|tar\\.bz2|tar\\.xz|tar\\.zst|tar\\.lz|tar\\.lzma|tar\\.lz4|tar\\.br|cab|arj|lzh|chm|msi|z|cpio|rpm|deb|uha|xar|iso|vhd|vmdk|fat|ntfs|squashfs|dmg|hfs|apm|mbr|vsix|elf|macho|swf|flv)$/"
+          "when": "resourceFilename =~ /\\.(7z|7z\\.[0-9]+|zip|zip\\.[0-9]+|rar|r\\d{2}|tar|gz|bz2|xz|zst|lz4|br|lzma|lz|wim|tgz|tbz2|tbz|txz|tzst|tlz|tlz4|tbr|tar\\.gz|tar\\.bz2|tar\\.xz|tar\\.zst|tar\\.lz|tar\\.lzma|tar\\.lz4|tar\\.br|cab|arj|lzh|chm|msi|z|cpio|rpm|deb|uha|xar|iso|vhd|vmdk|fat|ntfs|squashfs|dmg|hfs|apm|mbr|vsix|jar|war|ear|apk|aar|whl|nupkg|xpi|crx|ipa|elf|macho|swf|flv)$/"
         },
         {
           "command": "yjdyamv.smart-archiver.extractTo",
           "group": "6_smartarchiver",
-          "when": "config.smart-archiver.extractTo.enabled && resourceFilename =~ /\\.(7z|7z\\.[0-9]+|zip|zip\\.[0-9]+|rar|r\\d{2}|tar|gz|bz2|xz|zst|wim|tgz|tbz2|tbz|txz|tzst|tlz|tlz4|tbr|lz|lzma|tar\\.gz|tar\\.bz2|tar\\.xz|tar\\.zst|tar\\.lz|tar\\.lzma|tar\\.lz4|tar\\.br|cab|arj|lzh|chm|msi|z|cpio|rpm|deb|uha|xar|iso|vhd|vmdk|fat|ntfs|squashfs|dmg|hfs|apm|mbr|vsix|elf|macho|swf|flv)$/"
+          "when": "config.smart-archiver.extractTo.enabled && resourceFilename =~ /\\.(7z|7z\\.[0-9]+|zip|zip\\.[0-9]+|rar|r\\d{2}|tar|gz|bz2|xz|zst|lz4|br|lzma|lz|wim|tgz|tbz2|tbz|txz|tzst|tlz|tlz4|tbr|tar\\.gz|tar\\.bz2|tar\\.xz|tar\\.zst|tar\\.lz|tar\\.lzma|tar\\.lz4|tar\\.br|cab|arj|lzh|chm|msi|z|cpio|rpm|deb|uha|xar|iso|vhd|vmdk|fat|ntfs|squashfs|dmg|hfs|apm|mbr|vsix|jar|war|ear|apk|aar|whl|nupkg|xpi|crx|ipa|elf|macho|swf|flv)$/"
         },
         {
           "command": "yjdyamv.smart-archiver.browse",
           "group": "6_smartarchiver",
-          "when": "resourceFilename =~ /\\.(7z|7z\\.[0-9]+|zip|zip\\.[0-9]+|rar|r\\d{2}|tar|gz|bz2|xz|zst|wim|tgz|tbz2|tbz|txz|tzst|tlz|tlz4|tbr|lz|lzma|tar\\.gz|tar\\.bz2|tar\\.xz|tar\\.zst|tar\\.lz|tar\\.lzma|tar\\.lz4|tar\\.br|cab|arj|lzh|chm|msi|z|cpio|rpm|deb|uha|xar|iso|vhd|vmdk|fat|ntfs|squashfs|dmg|hfs|apm|mbr|vsix|elf|macho|swf|flv)$/"
+          "when": "resourceFilename =~ /\\.(7z|7z\\.[0-9]+|zip|zip\\.[0-9]+|rar|r\\d{2}|tar|gz|bz2|xz|zst|lz4|br|lzma|lz|wim|tgz|tbz2|tbz|txz|tzst|tlz|tlz4|tbr|tar\\.gz|tar\\.bz2|tar\\.xz|tar\\.zst|tar\\.lz|tar\\.lzma|tar\\.lz4|tar\\.br|cab|arj|lzh|chm|msi|z|cpio|rpm|deb|uha|xar|iso|vhd|vmdk|fat|ntfs|squashfs|dmg|hfs|apm|mbr|vsix|jar|war|ear|apk|aar|whl|nupkg|xpi|crx|ipa|elf|macho|swf|flv)$/"
         },
         {
           "command": "yjdyamv.smart-archiver.repair",

@@ -47,6 +47,27 @@ function stubVscodePreviewApis(archivePath: string): void {
   });
 }
 
+const STREAM_CONTENT = "hello single-file stream\n".repeat(1000);
+// Fixtures for stream formats 7zz cannot create (lzma, lzip); content is
+// STREAM_CONTENT so both list/decompress and preview assertions match.
+const FIXED_STREAM_FIXTURES: Record<string, string> = {
+  lzma: "XQAAgAD//////////wA0GUnujekWcMftuJ0RkhRfWnAteWLoVLLmvoED4Yw8qdAZcA4ok1nZU/Q5evj2X5HyShYft5tgIXNksTxAnvGtdycnX9T9sZkMK+5Tv1bJgae/otzRbmH///4WeAA=",
+  lz: "TFpJUAEXADQZSe6N6RZwx+24nRGSFF9acC15YuhUsua+gQPhjDyp0BlwDiiTWdlT9Dl6+PZfkfJKFh+3m2Ahc2SxPECe8a13Jydf1P2xmQwr7lO/VsmBp7+i3NFuYf///hZ4AEdOuS+oYQAAAAAAAHgAAAAAAAAA",
+};
+
+function makeStreamArchive(td: string, ext: string): string {
+  const src = path.join(td, "data.bin");
+  fs.writeFileSync(src, STREAM_CONTENT);
+  const arc = path.join(td, `data.${ext}`);
+  if (FIXED_STREAM_FIXTURES[ext]) {
+    fs.writeFileSync(arc, Buffer.from(FIXED_STREAM_FIXTURES[ext], "base64"));
+  } else {
+    const r = spawnSync(sz!, ["a", arc, src], { stdio: "pipe" });
+    expect(r.status).toBe(0);
+  }
+  return arc;
+}
+
 describe("single-file streams", () => {
   for (const [ext, flag] of [
     ["gz", "gzip"],
@@ -56,7 +77,7 @@ describe("single-file streams", () => {
     itIf("system7z", `list + decompress .${ext}`, async () => {
       const td = tmpDir(`sat_str_${ext}_`);
       const src = path.join(td, "data.bin");
-      fs.writeFileSync(src, "hello single-file stream\n".repeat(1000));
+      fs.writeFileSync(src, STREAM_CONTENT);
       const arc = path.join(td, `data.${ext}`);
       const r = spawnSync(sz!, ["a", `-t${flag}`, arc, src], { stdio: "pipe" });
       expect(r.status).toBe(0);
@@ -75,17 +96,53 @@ describe("single-file streams", () => {
       const innerName = entries[0].path;
       const outFile = path.join(outDir, innerName);
       expect(fs.existsSync(outFile)).toBe(true);
-      expect(fs.readFileSync(outFile, "utf8")).toBe("hello single-file stream\n".repeat(1000));
+      expect(fs.readFileSync(outFile, "utf8")).toBe(STREAM_CONTENT);
       fs.rmSync(td, { recursive: true, force: true });
     });
 
     itIf("system7z", `preview .${ext} extracts the single inner file`, async () => {
       const td = tmpDir(`sat_strprev_${ext}_`);
       const src = path.join(td, "data.bin");
-      fs.writeFileSync(src, "hello single-file stream\n".repeat(1000));
+      fs.writeFileSync(src, STREAM_CONTENT);
       const arc = path.join(td, `data.${ext}`);
       const r = spawnSync(sz!, ["a", `-t${flag}`, arc, src], { stdio: "pipe" });
       expect(r.status).toBe(0);
+
+      const entries = await fetchFileList(arc);
+      stubVscodePreviewApis(arc);
+      const before = new Set(fs.readdirSync(previewDir()));
+      await previewFileFromArchive(arc, entries[0].path);
+      const created = fs.readdirSync(previewDir()).filter((f) => !before.has(f));
+      expect(created.length).toBeGreaterThan(0);
+      fs.rmSync(td, { recursive: true, force: true });
+    });
+  }
+
+  for (const ext of ["zst", "lz4", "br", "lzma", "lz"]) {
+    itIf("system7z", `list + decompress .${ext}`, async () => {
+      const td = tmpDir(`sat_str_${ext}_`);
+      const arc = makeStreamArchive(td, ext);
+
+      const entries = await fetchFileList(arc);
+      expect(entries.length).toBeGreaterThan(0);
+
+      const outDir = path.join(td, "out");
+      fs.mkdirSync(outDir);
+      await decompressWith7z(
+        { inputPath: arc, outputDir: outDir, password: "" },
+        undefined,
+        undefined,
+      );
+
+      const outFile = path.join(outDir, entries[0].path);
+      expect(fs.existsSync(outFile)).toBe(true);
+      expect(fs.readFileSync(outFile, "utf8")).toBe(STREAM_CONTENT);
+      fs.rmSync(td, { recursive: true, force: true });
+    });
+
+    itIf("system7z", `preview .${ext} extracts the single inner file`, async () => {
+      const td = tmpDir(`sat_strprev_${ext}_`);
+      const arc = makeStreamArchive(td, ext);
 
       const entries = await fetchFileList(arc);
       stubVscodePreviewApis(arc);
