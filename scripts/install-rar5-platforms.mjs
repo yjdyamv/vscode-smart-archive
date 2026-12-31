@@ -56,12 +56,12 @@ export const ASSET_TRIPLES = [...new Set(Object.values(TARGET_ASSETS).filter(Boo
 
 /** SHA-256 of each rar-rs-cli.<triple>.tar.gz release asset. */
 export const EXPECTED_HASHES = {
-  "darwin-arm64": "c62c9ff68b3e3a587f8a040c714be43adac7abfaef7385b7dee903ac163a529f",
-  "darwin-x64": "28457774f9f0f0094f580c03bcd8c01294927714d87672d8acef070e197fcdab",
-  "linux-arm64-musl": "d123e9b7bde2db27653b929814cbe98734f545f5d77996982d8a160e53c73556",
-  "linux-x64-musl": "724355d7e7127c3ce4d79be8a1dcdc413b552f9e5b003329c4168634d0261cce",
-  "win32-arm64-msvc": "177139413b8bc709d598b222ce16f91eb1d7dccbc9a652d278fe1ba2b9c612be",
-  "win32-x64-msvc": "2649402c62e7d1647d0c04e00d4fd0c44f0e9ac3f3adf5d3077d276c7148646f",
+  "darwin-arm64": "da0b6dad7b37ac3556164881081431f1794a80b580ba0bf83cc8867851e90e60",
+  "darwin-x64": "e60e11dc6f29310bbace7b80580dd676d82c23f7f1fc65becab5885ff972ec91",
+  "linux-arm64-musl": "50a0b1a9b9a1b06654dd01ab921c9f1060bb031db56629dfec7a055e781c4764",
+  "linux-x64-musl": "89c6e3a6f1f3afe1d74a752b8bd0540eab6b9bee9492084f822dac0c5613b01d",
+  "win32-arm64-msvc": "2ed23614c0526c94c5de63b682ad76d5776a8547c2904ba6d2dacf9956831470",
+  "win32-x64-msvc": "71bcf4ef2b083aad4537df433e4d043b878f4edaffa2614a11ec80055d002ca7",
   // Release documents staged next to the binaries.
   LICENSE: "ea91a8419022b24ab702b681cbf2716b86d7ddb8409c54faacda4af65de99c61",
   NOTICE: "2cf0bd1c2d64aff3c97c2a7081076d8c6f137c1b41ae9b6d05e174a192a5bc69",
